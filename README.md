@@ -75,7 +75,6 @@ Two things to know about this run:
 | Engine | Needs | Notes |
 |---|---|---|
 | **`local`** | nothing | faster-whisper on your CPU. Free, private. **The default.** |
-| `cloud` | `OPENAI_API_KEY` | Hosted Whisper. Faster and more accurate, bills per minute, audio leaves your network. |
 | `mock` | nothing | Canned text. Proves the plumbing; never reads the audio. |
 
 **16 GB RAM and no GPU is enough.** The pinned `large-v3` in int8 needs about
@@ -109,9 +108,7 @@ meeting with no working LLM is stored with its full transcript and an explicit
 | `local` | Ollama + ~6 GB RAM | `gemma4:e4b`, pulled by `./deploy/pull-model.sh`. Free and private. See [`docs/LOCAL_LLM.md`](docs/LOCAL_LLM.md). |
 | `cloud` | `CORTECS_API_KEY` | Cortecs — EU-hosted, zero data retention. **Meetings only**, and only the transcript text is sent, never the audio. |
 
-Cortecs is the *only* remote enrichment provider. Anthropic and OpenRouter were
-removed from the codebase outright, so there is no configuration that sends a
-transcript anywhere else.
+Cortecs is the *only* remote enrichment provider supported at the moment, since I have some data privacy concerns with openrounter.
 
 **Very long meetings.** A single-shot summary has a real context ceiling, and
 silently summarising a meeting from only its tail would be worse than not
@@ -123,9 +120,7 @@ Cortecs if you have a key, and is otherwise kept with its transcript and a
 > **If you set a Cortecs key**, watch the first boot. The startup check resolves
 > `CORTECS_MODEL` against Cortecs's Models API and logs either `Cortecs ready`
 > or a warning listing the IDs it actually returns. The default
-> (`deepseek-v4-flash:latest`) was taken from published documentation and has
-> not been confirmed against the live API from this project — that startup
-> warning is how you'd find out, before a long meeting depends on it.
+> (`deepseek-v4-flash:latest`) since it has shown the best results balancing quality and cost.
 
 ## Run it on a permanent server
 
