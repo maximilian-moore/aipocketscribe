@@ -9,7 +9,7 @@ microSD and sync over Wi-Fi to a backend you run yourself, which transcribes
 them — locally by default, with no API key and no audio leaving your network —
 and files the results in a web dashboard behind a login.
 
-![The dashboard's note list](docs/dashboard-notes.png)
+![Infographic](docs/InfoAIScribe.png)
 
 > **Status:** running on real hardware. The device records, browses, syncs, and
 > the backend processes each recording end-to-end. One hardware item is still
