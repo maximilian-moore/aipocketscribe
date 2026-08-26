@@ -1,16 +1,16 @@
-"""Speech-to-text engines: local (faster-whisper), cloud (OpenAI), mock.
+"""Speech-to-text engines: local (faster-whisper), mock.
 
-All three return (text, language). The
-engine is chosen by settings.transcribe_engine, and an engine that cannot run
-falls back to "mock" rather than failing the recording, so the stack always
-comes up.
+Both return (text, language). The engine is chosen by settings.transcribe_engine,
+and an engine that cannot run falls back to "mock" rather than failing the
+recording, so the stack always comes up.
 
   local — faster-whisper on this machine's CPU. No API key, no audio leaves
           the house, no per-minute cost. Slower than real time on a small
           server, which is fine: processing is a background task.
-  cloud — OpenAI's hosted Whisper. Fastest and most accurate, but the audio
-          goes to a third party and it bills per minute.
   mock  — canned text, for running the stack with nothing configured.
+
+There is deliberately no remote transcription option: audio never leaves the
+machine, full stop.
 """
 from __future__ import annotations
 
@@ -63,9 +63,6 @@ def audio_bytes(path: Path) -> int:
 
 def _effective_engine() -> str:
     engine = settings.transcribe_engine
-    if engine == "cloud" and not settings.openai_api_key:
-        log.warning("transcribe_engine=cloud but OPENAI_API_KEY is empty; using mock")
-        return "mock"
     if engine == "local" and not _local_available():
         log.warning(
             "transcribe_engine=local but faster-whisper is not installed; using mock. "
@@ -94,8 +91,6 @@ def transcribe(audio_path: Path, mock_text: str | None = None) -> tuple[str, str
             "(header-only file — the device captured nothing)"
         )
     engine = _effective_engine()
-    if engine == "cloud":
-        return _transcribe_cloud(audio_path)
     if engine == "local":
         return _transcribe_local(audio_path)
     return _transcribe_mock(audio_path, mock_text)
@@ -192,22 +187,6 @@ def _transcribe_local(audio_path: Path) -> tuple[str, str]:
     return text, language
 
 
-# --- cloud (OpenAI Whisper) --------------------------------------------------
-def _transcribe_cloud(audio_path: Path) -> tuple[str, str]:
-    from openai import OpenAI  # imported lazily so mock mode needs no dep
-
-    client = OpenAI(api_key=settings.openai_api_key)
-    with audio_path.open("rb") as f:
-        resp = client.audio.transcriptions.create(
-            model=settings.openai_transcribe_model,
-            file=f,
-            response_format="verbose_json",
-        )
-    text = getattr(resp, "text", "") or ""
-    language = getattr(resp, "language", None) or (settings.language_hints[0] if settings.language_hints else "en")
-    return text.strip(), language
-
-
 # --- mock --------------------------------------------------------------------
 def _transcribe_mock(audio_path: Path, mock_text: str | None) -> tuple[str, str]:
     # Prefer an injected transcript (sidecar written at ingest) so the
@@ -222,8 +201,8 @@ def _transcribe_mock(audio_path: Path, mock_text: str | None) -> tuple[str, str]
         # recording's own id and length. Otherwise a whole card's worth of notes
         # comes back byte-identical and looks like the pipeline dropped them,
         # when in fact each one really was transcribed — by a mock engine that
-        # never listened to the audio. Set TRANSCRIBE_ENGINE=local (or cloud)
-        # for transcripts of what was actually said.
+        # never listened to the audio. Set TRANSCRIBE_ENGINE=local for
+        # transcripts of what was actually said.
         secs = _wav_seconds(audio_path)
         log.warning(
             "mock transcript for %s — this text is canned, not the recording's "

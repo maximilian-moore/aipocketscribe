@@ -32,7 +32,7 @@ services:
       dockerfile: backend/Dockerfile
       args:
         # 1 = bundle faster-whisper for TRANSCRIBE_ENGINE=local. Set to 0 for a
-        # much smaller image if you transcribe in the cloud.
+        # much smaller image if you only ever run TRANSCRIBE_ENGINE=mock.
         WITH_LOCAL_STT: ${WITH_LOCAL_STT:-1}
     image: pocketscribe-backend:local
     env_file: ./backend/.env

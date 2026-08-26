@@ -2,7 +2,8 @@
 AI PocketScribe backend — API + dashboard host.
 
 Runs end-to-end with NO API keys (engines default to "mock"); set
-TRANSCRIBE_ENGINE=local for on-server Whisper, or "cloud" for OpenAI.
+TRANSCRIBE_ENGINE=local for on-server Whisper. There is no remote
+transcription option — audio never leaves the machine.
 
 Every route below belongs to exactly one account. Device routes get theirs
 from the pairing token, dashboard routes from the session cookie, and no query
@@ -51,7 +52,7 @@ if settings.transcribe_engine == "mock":
     log.warning(
         "TRANSCRIBE_ENGINE=mock is not doing real speech-to-text — every note will "
         "carry the same canned transcript regardless of what was recorded. Set "
-        "TRANSCRIBE_ENGINE=local (see docs/LOCAL_WHISPER.md) or =cloud to transcribe "
+        "TRANSCRIBE_ENGINE=local (see docs/LOCAL_WHISPER.md) to transcribe "
         "actual audio."
     )
 
@@ -80,7 +81,6 @@ def health() -> dict:
         "transcribe_engine": settings.transcribe_engine,
         "llm_engine": settings.llm_engine,
         "cloud_ready": {
-            "transcribe": bool(settings.openai_api_key),
             "llm": llm.remote_available(),
         },
         "local_whisper_model": (

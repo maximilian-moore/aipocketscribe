@@ -70,7 +70,8 @@ Two things to know about this run:
 
 ## Transcription
 
-`TRANSCRIBE_ENGINE` picks the speech-to-text engine:
+`TRANSCRIBE_ENGINE` picks the speech-to-text engine. There is no remote
+option — transcription always runs on your own hardware:
 
 | Engine | Needs | Notes |
 |---|---|---|

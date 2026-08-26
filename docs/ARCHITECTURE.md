@@ -402,15 +402,17 @@ token** — worth knowing before you regenerate it.
 
 ## 6. Transcription: turning sound into text
 
-### 6.1 The three engines
+### 6.1 The two engines
 
 `TRANSCRIBE_ENGINE` in `backend/.env` picks one:
 
 | Engine | Needs | What it does | Trade-off |
 |---|---|---|---|
 | `local` | nothing | **faster-whisper** on your own CPU | Free and private. Slower than a hosted GPU |
-| `cloud` | `OPENAI_API_KEY` | OpenAI's hosted Whisper | Fastest and most accurate. Bills per minute, and **your audio leaves the machine** |
 | `mock` | nothing | Returns a fixed sentence. **Never reads the audio** | Only for proving the plumbing |
+
+There is no remote transcription option, by product decision: audio never
+leaves the machine, full stop.
 
 If `local` is selected but its library is missing, transcription falls back to
 `mock` and logs that it did. `GET /health` reports the *configured* engine, so
