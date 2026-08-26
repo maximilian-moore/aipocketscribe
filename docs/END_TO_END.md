@@ -59,22 +59,23 @@ you'll find the note with its cleaned text, transcript, summary, to-dos, and
 audio player.
 
 ### 5. Turn on real transcription
-Local — free, private, no key, and the default in `.env.example`:
+Free, private, no key — and the only transcription engine there is:
 ```
 TRANSCRIBE_ENGINE=local
 WHISPER_MODEL=large-v3-turbo
 ```
 The first start downloads ~3.1 GB of weights; watch
 `docker compose logs -f backend` for `whisper model ... ready`. Model sizing is
-in [LOCAL_WHISPER.md](./LOCAL_WHISPER.md).
+in [LOCAL_WHISPER.md](./LOCAL_WHISPER.md). There is no remote transcription
+option: audio never leaves this machine.
 
-Or cloud — faster, but it bills per minute and the audio leaves the house:
+Meetings can optionally use a remote LLM for enrichment (never for
+transcription):
 ```
-TRANSCRIBE_ENGINE=cloud
 LLM_ENGINE=cloud
-OPENAI_API_KEY=sk-...        # Whisper transcription
 CORTECS_API_KEY=ck-...       # meeting enrichment (meetings only)
 ```
+
 `docker compose up -d` to restart, then record a **real** WAV (16 kHz mono):
 ```bash
 python tools/device_sim.py --url http://localhost:8080 --token <token> record --wav my-voice.wav
@@ -111,7 +112,7 @@ Now the transcript is your actual words, cleaned up by the enrichment model.
 | Device won't connect | Wi-Fi password, or re-run setup: **Button A → `Config` → Button B**, or hold **Button B** (PWR) while powering on. Never Button A at power-on — that is the BOOT strap and it enters USB download mode. |
 | Sync says **No Wi-Fi** / fails | Backend URL reachable from the device's network? Server running? Is the pairing token still valid (Settings → Devices)? |
 | Sync returns **401** | The token was revoked, or the account was disabled. Mint a new one in Settings → Devices and re-provision the device. |
-| Note stuck on **Processing** | Backend logs (`docker compose logs -f backend`). In `local` mode the first run is downloading the model; in `cloud` mode, check API keys/quota. |
+| Note stuck on **Processing** | Backend logs (`docker compose logs -f backend`). In `local` mode the first run is downloading the model; if a meeting is using `LLM_ENGINE=cloud`, check the Cortecs API key/quota. |
 | Dashboard **wrong email or password** | Reset it: `docker compose exec backend python -m app.manage reset-password you@example.com`. |
 | No audio playback on device | Confirm the audio output path + ES8311 pins at bring-up (see firmware README). |
-| Categories/to-dos look rough in **mock** mode | Expected — mock uses simple heuristics. Switch to cloud for real quality. |
+| Categories/to-dos look rough in **mock** mode | Expected — mock uses simple heuristics. Switch to `TRANSCRIBE_ENGINE=local` (and `LLM_ENGINE=local`) for real quality. |

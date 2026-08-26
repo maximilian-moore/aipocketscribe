@@ -25,7 +25,7 @@ read from anywhere else.
 | `app/db.py` | Engine, session scope, in-place schema migration on startup. |
 | `app/storage.py` | Where audio files live on disk under `DATA_DIR`. |
 | `app/pipeline.py` | Orchestrates a recording: transcribe → enrich → persist. |
-| `app/engines/transcribe.py` | Speech-to-text: `local` / `cloud` / `mock`. |
+| `app/engines/transcribe.py` | Speech-to-text: `local` / `mock`. No remote option. |
 | `app/engines/llm.py` | Provider plumbing, per-call-site provider lists, startup warmup. |
 | `app/engines/enrich.py` | Turns a transcript into a note or a meeting summary. |
 | `app/config.py` | Settings, read from the environment via pydantic-settings. |

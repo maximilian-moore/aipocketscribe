@@ -31,8 +31,9 @@ class Settings(BaseSettings):
 
     # --- engines --------------------------------------------------------------
     # Default is "mock" so the whole stack runs end-to-end with NO API keys.
-    # transcribe_engine: "mock" | "local" | "cloud" — "local" runs faster-whisper
-    # on this machine's CPU (docs/LOCAL_WHISPER.md); "cloud" calls OpenAI.
+    # transcribe_engine: "mock" | "local" — "local" runs faster-whisper on this
+    # machine's CPU (docs/LOCAL_WHISPER.md). There is no remote transcription
+    # option, by product decision: audio never leaves the machine, full stop.
     # llm_engine: "mock" | "local" | "cortecs" (plus the legacy spelling
     # "cloud", still honoured — see engines/llm.py) — "local" runs a small
     # model on this machine via Ollama (docs/LOCAL_LLM.md).
@@ -46,10 +47,6 @@ class Settings(BaseSettings):
     # which is exactly the point.
     transcribe_engine: str = "mock"
     llm_engine: str = "mock"
-
-    # cloud keys
-    openai_api_key: str = ""
-    openai_transcribe_model: str = "whisper-1"
 
     # Cortecs: the one remote enrichment provider. EU-hosted, zero data
     # retention, and OpenAI-compatible, so it reuses the `openai` client.

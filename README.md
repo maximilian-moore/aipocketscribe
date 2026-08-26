@@ -70,12 +70,12 @@ Two things to know about this run:
 
 ## Transcription
 
-`TRANSCRIBE_ENGINE` picks the speech-to-text engine:
+`TRANSCRIBE_ENGINE` picks the speech-to-text engine. There is no remote
+option — transcription always runs on your own hardware:
 
 | Engine | Needs | Notes |
 |---|---|---|
 | **`local`** | nothing | faster-whisper on your CPU. Free, private. **The default.** |
-| `cloud` | `OPENAI_API_KEY` | Hosted Whisper. Faster and more accurate, bills per minute, audio leaves your network. |
 | `mock` | nothing | Canned text. Proves the plumbing; never reads the audio. |
 
 **16 GB RAM and no GPU is enough.** The pinned `large-v3` in int8 needs about
