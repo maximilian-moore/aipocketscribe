@@ -1,0 +1,41 @@
+AI PocketScribe
+Copyright (C) 2026 Maximilian Moore
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See the LICENSE file for the full text.
+
+
+THIRD-PARTY COMPONENTS
+======================
+
+The firmware in firmware/pocketscribe/ is built against the following
+libraries, declared in firmware/pocketscribe/platformio.ini. They are fetched
+at build time and are not redistributed in this repository.
+
+  GxEPD2 — https://github.com/ZinggJM/GxEPD2
+    Copyright (c) Jean-Marc Zingg
+    GNU General Public License v3.0
+
+    GxEPD2 drives the e-paper display. Because the firmware links it, the
+    firmware is a combined work under GPL-3.0. AGPL-3.0 is compatible with
+    GPL-3.0 (GPLv3 section 13), so distributing the whole project under
+    AGPL-3.0 satisfies both.
+
+  WiFiManager — https://github.com/tzapu/WiFiManager
+    Copyright (c) tzapu
+    MIT License
+
+  ArduinoJson — https://github.com/bblanchon/ArduinoJson
+    Copyright (c) Benoit Blanchon
+    MIT License
+
+The ESP32 Arduino core is fetched via the pioarduino platform package and
+carries its own licences (predominantly Apache-2.0 and LGPL-2.1).
+
+The web dashboard loads the IBM Plex Mono and Space Grotesk typefaces from
+Google Fonts at runtime; both are under the SIL Open Font License 1.1.
+
+Backend dependencies are declared in backend/requirements.txt and
+backend/requirements-local.txt and are installed from PyPI, not vendored here.

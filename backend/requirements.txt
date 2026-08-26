@@ -1,0 +1,25 @@
+# Core (required)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlmodel>=0.0.16
+python-multipart>=0.0.9
+pydantic-settings>=2.2
+
+# Cloud engines (only needed when TRANSCRIBE_ENGINE/LLM_ENGINE reaches a
+# hosted API; "mock" and "local" import this lazily, so it's optional to run).
+# One client covers both: OpenAI for Whisper, and Cortecs — the only remote
+# enrichment provider — is OpenAI-compatible. The `anthropic` SDK was dropped
+# along with the Anthropic and OpenRouter providers.
+openai>=1.30
+
+# Local LLM (Ollama, LLM_ENGINE=local): the chat call itself reuses the
+# `openai` client above, since Ollama speaks the same OpenAI-compatible API.
+# httpx is only for warmup_local()'s one-off /api/tags reachability check.
+httpx>=0.27
+
+# Local speech-to-text lives in requirements-local.txt — it pulls a few hundred
+# MB of CTranslate2 + PyAV wheels, so it is opt-in. With Docker, build using
+# --build-arg WITH_LOCAL_STT=1. See docs/LOCAL_WHISPER.md.
+#
+# Password hashing uses hashlib.pbkdf2_hmac from the stdlib: no bcrypt/argon2
+# wheel to rebuild on every Ubuntu upgrade.

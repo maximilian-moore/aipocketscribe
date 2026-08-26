@@ -1,0 +1,177 @@
+# Local LLM enrichment on your home server
+
+Enrichment (title, tags, cleaned text, to-dos, and — for meetings — a summary
+of key points and decisions) normally needs either a cloud API key or the
+built-in mock heuristics. A small model running on your own machine via
+[Ollama](https://ollama.com) is a third option: no API key, no per-note bill,
+and the transcript never leaves the house — while still doing real
+extraction instead of the mock's keyword matching.
+
+This is genuinely a small model, not a scaled-down frontier model. Expect it to be
+noticeably plainer than the cloud path — this feature exists to find out
+whether "small and private" is good enough for your notes, not to match
+GPT-4-class quality.
+
+## Which model to pick
+
+**`gemma4:e4b` is the recommended and only supported model.** `OLLAMA_MODEL`
+still accepts any Ollama tag, but nothing else has been tested against this
+pipeline's actual output. An eval run (2026-08-23) scored `gemma4:e4b`
+against `gemma4:e2b` and `qwen2.5:7b` on realistic and real-recorded meeting
+fixtures, and the alternatives were rejected on real defects, not just lower
+scores: `gemma4:e2b` invented decisions (promoted "consider X" / "explore Y"
+into `decisions[]`) and reversed a to-do's owner; `qwen2.5:7b` fabricated an
+entire action item with a deadline that appears nowhere in the source
+transcript. `gemma4:e4b` had zero wrong owners and zero fabrications across
+both fixtures.
+
+It is a **~9.6 GB download** — noticeably heavier than a first-run "just try
+it" model, but this is the one the rest of this doc, `deploy/pull-model.sh`,
+and the default `backend/.env.example` all assume.
+
+Pull it before setting `LLM_ENGINE=local`:
+
+```bash
+./deploy/pull-model.sh
+```
+
+Idempotent — safe to re-run if an interrupted download needs resuming.
+`warmup_local()` also checks at startup and logs a clear warning if the model
+isn't there yet, but it won't pull it for you.
+
+**Model files must live on local disk — this cost an hour to discover, so
+read it before your first CPU-only run.** With no GPU, Ollama logs
+`disabling mmap for llama-server load by default reason=cpu` and reads the
+*entire* model into RAM on every cold load. From a bind mount to an
+external drive or a Windows host filesystem, that load measured **over 63
+minutes and then failed** with "timed out waiting for llama-server to
+start". From a native Docker volume, the same load took **12.9 seconds**.
+Never point Ollama's model store at a network share, an external drive, or
+a bind-mounted host path.
+
+## RAM: Whisper and the LLM don't need to coexist
+
+Transcription and enrichment are separate pipeline stages that never run
+concurrently for one recording — the note is fully transcribed before
+enrichment starts. Ollama also unloads a model from memory after a few
+minutes of being idle by default, so it isn't permanently resident between
+notes. In practice you don't need to plan for both models' RAM at once, the
+way you would with two things actually running at the same time.
+
+## Turning it on
+
+Two Docker paths, depending on whether you already have Ollama:
+
+**No separate install — bundle it:**
+
+```bash
+docker compose --profile ollama up -d
+./deploy/pull-model.sh
+```
+
+Then in `backend/.env`:
+
+```bash
+LLM_ENGINE=local
+OLLAMA_URL=http://ollama:11434
+OLLAMA_MODEL=gemma4:e4b
+```
+
+`http://ollama:11434` works because Compose gives every service in the file
+a DNS name equal to its service name on the shared network — no host
+networking or port publishing needed.
+
+**Already running Ollama natively** (e.g. for GPU passthrough): skip the
+`ollama` profile and point at it instead:
+
+```bash
+OLLAMA_URL=http://host.docker.internal:11434
+```
+
+`docker-compose.yml` sets `extra_hosts: host.docker.internal:host-gateway`
+on the backend service, so this resolves on Linux too, not just Docker
+Desktop.
+
+Outside Docker, run the backend directly against whatever `OLLAMA_URL`
+you're already using (`http://localhost:11434` is Ollama's own default).
+
+## Chunking — notes only, not meetings
+
+**Meetings do not chunk.** A meeting is always analysed single-shot,
+capped at 8,000 output tokens: the eval measured a real ~43k-char/1-hour
+transcript at 94% of a 32k context window, comfortably inside it. There is
+currently no chunking fallback for a meeting beyond that — a meeting well
+past ~2.5h is out of scope for this pipeline today.
+
+The map-reduce chunker described below still exists, but only the **note**
+path can reach it (`ENRICH_CHUNK_THRESHOLD_CHARS`, 95,000 characters) — for
+a note that long, which is unusual:
+
+1. **Map** — the transcript is split into overlapping chunks; each chunk is
+   cleaned and scanned independently for key points and candidate to-dos
+   (with owner/due-date, same rules as the single-shot path).
+2. **Reduce** — one further call merges and deduplicates every chunk's key
+   points and to-dos into the final title and tags.
+
+The final cleaned text is the per-chunk cleaned text joined in code, never
+regenerated by the reduce step, so it can't be truncated or paraphrased away.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `ENRICH_CHUNK_THRESHOLD_CHARS` | 95000 | Notes at or below this length use the normal single-call path. |
+| `ENRICH_CHUNK_CHARS` | 6000 | Target size of each chunk. |
+| `ENRICH_CHUNK_OVERLAP_CHARS` | 400 | How much of the previous chunk's tail carries into the next, so context isn't lost right at a boundary. |
+
+## Falling back — different rules for notes and meetings
+
+**Notes never fail to produce something.** If a local model is configured,
+`LLM_ENGINE=local` failing (unreachable, model not pulled, timeout) falls
+through to the deterministic keyword heuristic — the same one used with no
+LLM_ENGINE at all. Notes never call a remote provider; they are too short
+for that to be worth the round-trip.
+
+**Meetings either get a real summary or nothing at all — there is no
+heuristic fallback.** The deterministic keyword extractor was measured
+inventing to-dos from meeting phrases like "let's park that" and "let's not
+decide today" — the same cue words that mark a real commitment in a note
+mark a topic being *closed* in a meeting, so it manufactures action items
+nobody agreed to. For a to-do list that populates itself automatically,
+that is worse than showing nothing, so a meeting with no working LLM is
+stored with its transcript and an explicit "no summary" state instead —
+visible in the dashboard, not silently degraded. See the enrichment routing
+design for the full reasoning.
+
+Check the backend logs for what `warmup_local()` found at startup, or what
+a specific enrichment failure logged when it happened.
+
+## When it goes wrong
+
+**Startup log says "Ollama is not reachable"** — `OLLAMA_URL` doesn't
+resolve or nothing is listening there. If you're using the bundled
+`--profile ollama` service, confirm it's actually running:
+`docker compose ps`.
+
+**Startup log says the model "is not pulled"** — run `./deploy/pull-model.sh`
+(or `OLLAMA_HOST=... ./deploy/pull-model.sh` for a native install), then
+restart the backend.
+
+**Notes come back plainer than expected (fell back to the heuristic)** —
+check the backend logs around that recording's processing time for `LLM
+provider local failed (...)`. A cold model load can be slow on CPU-only
+hardware; `OLLAMA_TIMEOUT_S` (default **3600s / 60 min** — raised from
+1200s on 2026-08-23 after a real 1-hour meeting measured 1411s CPU-only on
+an i7-11370H; a slower box needs more still) is generous but can be raised
+further if needed.
+
+**A meeting shows "No meeting summary" or "Summarising failed"** — the
+dashboard's own explanation of which of the two applies. "No meeting
+summary" means no local model or API key is configured at all — fix that
+and reprocess. "Summarising failed" means the engine exists but the call
+errored or timed out — check the logs for the same `LLM provider local
+failed (...)` line, then use "Re-run AI" on the note.
+
+**Quality feels thin even when it's working** — `gemma4:e4b` is the only
+model this pipeline is tuned and tested against; a different `OLLAMA_MODEL`
+is untested territory rather than a supported upgrade path. The other
+lever is a cloud key for meetings specifically, where summary quality
+matters most.

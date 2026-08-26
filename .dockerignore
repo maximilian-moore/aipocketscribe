@@ -1,0 +1,38 @@
+# The build context is the repo root (the image serves dashboard/ as well as
+# the API), so keep the things the image does not need out of the upload —
+# .git alone is most of the transfer on every rebuild.
+
+.git
+.github
+.gitignore
+
+# secrets — these belong in the container's environment, never baked into a layer
+.env
+backend/.env
+*.env.local
+
+# local state
+backups/
+data/
+models/
+*.db
+*.sqlite
+*.tar.gz
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# firmware: not part of the backend image
+firmware/
+tools/
+docs/
+*.bin
+
+# editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+node_modules/

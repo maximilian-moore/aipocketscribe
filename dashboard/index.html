@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI PocketScribe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314110d'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='12' y='6' width='8' height='14' rx='4'/%3E%3Cpath d='M8 15a8 8 0 0 0 16 0'/%3E%3Cline x1='16' y1='23' x2='16' y2='27'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f8f5f0; --card:#fff; --ink:#14110d; --muted:#7d7365; --muted2:#a1968a;
+    --line:#e6ded2; --line2:#f0ebe3; --accent:#ff5a1f; --tint:#fff2ea; --tint-ink:#c2410c;
+    --ok:#1f9d55; --danger:#dc2626; --danger-tint:#f3c9c9;
+    --chip-bg:#f5f1ea; --chip-ink:#5c554b; --dashed:#d9cdbb;
+    --header-bg:#fbfaf8; --avatar-bg:#ffe4d6;
+    --shadow:0 3px 10px rgba(60,48,36,.06); --shadow-lg:0 10px 30px rgba(60,48,36,.14);
+    --r-card:18px; --r-pill:999px; --r-input:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.5 'Space Grotesk',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .mono{font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{color:var(--ink)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:var(--r-pill);padding:.5rem 1rem;
+    background:var(--ink);color:#fff;transition:opacity .15s}
+  button:hover{opacity:.88}
+  button:disabled{opacity:.5;cursor:default}
+  button.primary{background:var(--accent);box-shadow:0 5px 14px rgba(255,90,31,.28)}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  button.ghost:hover{color:var(--ink);border-color:var(--accent);opacity:1}
+  button.danger{background:transparent;color:var(--danger);border:1px solid var(--danger-tint)}
+  button.danger:hover{border-color:var(--danger);opacity:1}
+  button.tiny{padding:.3rem .7rem;font-size:.78rem}
+  input,select,textarea{font:inherit;padding:.55rem .75rem;border:1px solid var(--line);border-radius:var(--r-input);
+    background:var(--card);color:var(--ink);width:100%}
+  input:focus,select:focus,textarea:focus,button:focus-visible,[tabindex]:focus-visible{
+    outline:2px solid var(--accent);outline-offset:1px}
+  textarea{resize:vertical;line-height:1.6;min-height:6rem}
+  label.check{display:flex;gap:.5rem;align-items:center;color:var(--muted);font-size:.9rem}
+  label.check input{width:auto}
+  .hidden{display:none!important}
+
+  .mic-badge{width:22px;height:22px;border-radius:6px;background:var(--ink);display:flex;
+    align-items:center;justify-content:center;flex:none}
+  .mic-badge svg{width:13px;height:13px}
+
+  /* login */
+  #login{min-height:100vh;display:grid;place-items:center;padding:1rem}
+  #login .box{background:var(--card);padding:2.2rem 2rem;border-radius:22px;box-shadow:var(--shadow-lg);
+    width:min(380px,100%);text-align:center;border:1px solid var(--line)}
+  #login .mic-badge{width:44px;height:44px;border-radius:14px;margin:0 auto .9rem}
+  #login .mic-badge svg{width:24px;height:24px}
+  #login h1{margin:.2rem 0 .1rem;font-size:1.5rem;letter-spacing:-.02em}
+  #login p{color:var(--muted);margin:0 0 1.4rem}
+  #login form{display:flex;flex-direction:column;gap:.7rem}
+  #loginErr{color:var(--danger);min-height:1.2em;font-size:.9rem}
+  #loginSwap{margin-top:1rem;font-size:.88rem;color:var(--muted)}
+  #loginSwap a{cursor:pointer}
+
+  /* app shell */
+  header{position:sticky;top:0;z-index:5;background:var(--header-bg);border-bottom:1px solid var(--line2);
+    display:flex;gap:.9rem;align-items:center;padding:.65rem 1.1rem;flex-wrap:wrap}
+  header .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+  header .search-wrap{flex:1;min-width:200px;max-width:420px;position:relative}
+  header .search-wrap input{border-radius:var(--r-pill);padding-left:2.3rem;background:var(--card)}
+  header .search-wrap .icn{position:absolute;left:.85rem;top:50%;transform:translateY(-50%);color:var(--muted2);pointer-events:none}
+  .unread-pill{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--tint-ink);
+    background:var(--tint);border-radius:var(--r-pill);padding:6px 12px;white-space:nowrap;border:0}
+  .unread-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+  .avatar-wrap{position:relative;margin-left:auto}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--avatar-bg);color:var(--tint-ink);
+    font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;border:0;cursor:pointer}
+  .avatar-menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--card);border:1px solid var(--line);
+    border-radius:14px;box-shadow:var(--shadow-lg);min-width:200px;overflow:hidden;z-index:20}
+  .avatar-menu .who{padding:.8rem .9rem;border-bottom:1px solid var(--line2);font-size:.82rem;color:var(--muted)}
+  .avatar-menu button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);
+    border-radius:0;padding:.7rem .9rem;font-size:.9rem}
+  .avatar-menu button:hover{background:var(--paper);opacity:1}
+
+  .navtabs{display:flex;gap:26px;padding:0 1.1rem;border-bottom:1px solid var(--line2);
+    font-size:14px;background:var(--header-bg)}
+  .navtabs button{background:transparent;border-radius:0;color:var(--muted2);padding:12px 2px;
+    border-bottom:2px solid transparent}
+  .navtabs button.active{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+  .navtabs button:hover{opacity:1;color:var(--ink)}
+
+  main{max-width:900px;margin:0 auto;padding:1.4rem 1.1rem 4rem;width:100%}
+  .backrow{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem;color:var(--muted);font-size:.9rem}
+  .backrow button{padding:.3rem .5rem}
+
+  /* segmented control */
+  .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:var(--r-pill);padding:3px;font-size:13.5px}
+  .seg button{padding:7px 16px;border-radius:var(--r-pill);background:transparent;color:var(--muted);font-weight:500}
+  .seg button.active{background:var(--ink);color:#fff;font-weight:600}
+  .filter-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:16px}
+  .filter-pills{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+  .filter-pill{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--r-pill);padding:6px 12px;color:var(--muted);cursor:pointer;user-select:none}
+  .filter-pill.on{border-color:var(--accent);color:var(--ink);background:var(--tint)}
+  .filter-pill input[type=checkbox]{width:auto;margin:0}
+  .filter-pill select{border:0;background:transparent;padding:0;width:auto;font:inherit;color:inherit}
+  .lib-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem}
+
+  /* note cards */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:15px 17px;
+    box-shadow:var(--shadow);margin-bottom:12px;display:flex;gap:13px;align-items:flex-start;cursor:pointer}
+  .card:hover{border-color:var(--accent)}
+  .card .icn{width:30px;height:30px;border-radius:10px;background:var(--chip-bg);color:var(--chip-ink);
+    font-size:11px;display:flex;align-items:center;justify-content:center;flex:none}
+  .card .body{flex:1;min-width:0}
+  .card .toprow{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+  .card .titlewrap{display:flex;gap:8px;align-items:center;min-width:0}
+  .card .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+  .card .title{font-size:15.5px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card .title.unread{font-weight:700}
+  .card .title.read{font-weight:500;color:#3a342c}
+  .card .len{font-size:11px;color:var(--muted2);white-space:nowrap}
+  .card .snippet{font-size:13.5px;color:var(--muted);margin-top:5px;line-height:1.5;
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+  .card .metarow{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap;align-items:center;font-size:11px}
+  .cat-chip{border:1px solid var(--line);border-radius:var(--r-pill);padding:3px 9px;color:var(--muted)}
+  .tag-chip{display:flex;align-items:center;gap:5px;background:var(--chip-bg);border-radius:var(--r-pill);padding:3px 9px;color:var(--chip-ink)}
+  .tag-chip .x{color:#b3a695;cursor:pointer;font-family:inherit}
+  .tag-chip .x:hover{color:var(--danger)}
+  .tag-add{border:1px dashed var(--dashed);border-radius:var(--r-pill);padding:3px 9px;color:var(--muted2);
+    background:transparent;cursor:pointer;font-size:11px}
+  .tag-add:hover{color:var(--ink);border-color:var(--accent);opacity:1}
+  .tag-input{border:1px solid var(--accent);border-radius:var(--r-pill);padding:2px 9px;font-size:11px;width:110px}
+  .todo-badge{background:var(--tint);color:var(--tint-ink);border-radius:var(--r-pill);padding:3px 9px;margin-left:auto}
+  .empty{color:var(--muted);text-align:center;padding:3.5rem 1rem}
+
+  /* to-dos */
+  .todo-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:1rem}
+  .todo-meta{font-size:11px;color:var(--muted)}
+  .todo-group{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);
+    box-shadow:var(--shadow);overflow:hidden;margin-bottom:14px}
+  .todo-group .ghead{display:flex;align-items:center;gap:10px;padding:13px 17px;border-bottom:1px solid var(--line2);
+    background:var(--header-bg);flex-wrap:wrap}
+  .todo-group .ghead .title{font-size:14px;font-weight:600}
+  .todo-group .ghead .meta{font-size:11px;color:var(--muted2)}
+  .todo-group .ghead .open-link{margin-left:auto;font-size:13px}
+  .todo-row{display:flex;gap:11px;padding:12px 17px;border-bottom:1px solid var(--line2);align-items:center;flex-wrap:wrap}
+  .todo-row:last-child{border-bottom:0}
+  .todo-check{width:19px;height:19px;border-radius:6px;border:1.5px solid var(--dashed);flex:none;
+    background:transparent;padding:0;display:flex;align-items:center;justify-content:center;color:#fff}
+  .todo-check.done{background:var(--accent);border-color:var(--accent)}
+  .todo-text{font-size:14.5px;flex:1;min-width:120px}
+  .todo-text.done{color:var(--muted2);text-decoration:line-through}
+  .todo-side{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .due-pill{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--r-pill);
+    padding:4px 10px;font-size:11px;color:var(--chip-ink);background:var(--header-bg);cursor:pointer;border-width:1px}
+  .due-pill.overdue{border-color:var(--danger);color:var(--danger)}
+  .due-pill .pencil{color:var(--muted2)}
+  .due-add{border:1px dashed var(--dashed);border-radius:var(--r-pill);padding:4px 10px;font-size:11px;
+    color:var(--muted2);background:transparent;cursor:pointer}
+  .due-add:hover{color:var(--ink);border-color:var(--accent);opacity:1}
+  .heard-label{background:var(--tint);color:var(--tint-ink);border-radius:var(--r-pill);padding:4px 10px;font-size:10.5px}
+  .due-input{width:auto;font-size:12px;padding:3px 6px}
+
+  /* meeting summary: topics and the two un-enriched states */
+  .topic{margin-bottom:1rem}
+  .topic h4{margin:0 0 .3rem;font-size:.95rem}
+  .topic ul.decisions{margin:.3rem 0 0;padding-left:1.1rem;font-size:.9rem}
+  #drawer .notice{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);
+    padding:1rem 1.1rem}
+  #drawer .notice p{color:var(--muted);font-size:.9rem;margin:.3rem 0 0}
+
+  /* device & account */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);
+    padding:1.1rem 1.2rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+  .panel h3{margin:0 0 .3rem;font-size:1.02rem}
+  .panel .hint{color:var(--muted);font-size:.85rem;margin:0 0 .9rem}
+  .panel form{display:grid;gap:.6rem;max-width:420px}
+  .msg{font-size:.88rem;min-height:1.2em}
+  .msg.err{color:var(--danger)}
+  .msg.ok{color:var(--ok)}
+  .rowline{display:flex;gap:.7rem;align-items:center;justify-content:space-between;
+    padding:.65rem 0;border-top:1px solid var(--line2);flex-wrap:wrap}
+  .rowline:first-of-type{border-top:0}
+  .rowline .who{font-weight:600}
+  .rowline .sub{color:var(--muted);font-size:.8rem}
+  .rowline .acts{display:flex;gap:.4rem;flex-wrap:wrap}
+  .token{font-family:'IBM Plex Mono',monospace;font-size:.85rem;word-break:break-all;
+    background:#fff7f2;border:1px dashed var(--accent);border-radius:14px;padding:.9rem;margin:.6rem 0}
+  .device-card{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .device-card .icn{width:44px;height:44px;border-radius:14px;background:var(--chip-bg);color:var(--chip-ink);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;display:flex;align-items:center;justify-content:center;flex:none}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+  .status-dot.off{background:var(--muted2)}
+  .pair-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:.9rem}
+  .pair-step{border:1px solid var(--line2);border-radius:14px;padding:13px;background:var(--header-bg)}
+  .pair-step .n{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);margin-bottom:6px}
+  .pair-step .t{font-size:13.5px;line-height:1.5;color:var(--chip-ink)}
+  .name-editable{cursor:pointer;border-bottom:1px dashed var(--muted2)}
+
+  /* detail drawer */
+  #overlay{position:fixed;inset:0;background:rgba(20,17,13,.45);display:grid;place-items:end center;z-index:10}
+  #drawer{background:var(--card);width:min(720px,100%);max-height:92vh;overflow:auto;
+    border-radius:20px 20px 0 0;padding:1.3rem 1.3rem 2rem}
+  @media(min-width:720px){#overlay{place-items:center;padding:2rem}#drawer{border-radius:20px}}
+  #drawer h2{margin:.2rem 0;font-size:1.3rem;letter-spacing:-.01em}
+  .mode-pill{font-size:.72rem;padding:.15rem .55rem;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .mode-pill.meeting{color:var(--accent);border-color:var(--accent)}
+  .drawer-meta{color:var(--muted);font-size:.85rem;margin-top:.2rem}
+  .inline-edit{cursor:text;border-radius:6px;padding:1px 3px;margin:-1px -3px}
+  .inline-edit:hover{background:var(--paper)}
+  .inline-edit.placeholder{color:var(--muted2)}
+  .inline-edit input{border:1px solid var(--accent);border-radius:8px;padding:.15rem .4rem;font:inherit;width:auto;min-width:120px}
+  .dtabs{display:flex;gap:.3rem;margin:1rem 0 .6rem;border-bottom:1px solid var(--line2)}
+  .dtabs button{background:transparent;color:var(--muted);padding:.45rem .75rem;border-radius:0;border-bottom:2px solid transparent}
+  .dtabs button.active{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+  .prose{white-space:pre-wrap;line-height:1.65}
+  .drawer-todos{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+  .drawer-todos li{display:flex;gap:.5rem;align-items:baseline;font-size:.92rem}
+  .drawer-todos li.done{color:var(--muted);text-decoration:line-through}
+  .manage-link{display:inline-block;margin-top:.6rem;font-size:.85rem}
+  audio{width:100%;margin:.7rem 0}
+  .drawer-actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1.2rem;flex-wrap:wrap}
+  .drawer-actions .spacer{flex:1}
+  .edit-form{display:grid;gap:.6rem;margin-top:.9rem}
+  .edit-form label{display:grid;gap:.25rem;color:var(--muted);font-size:.82rem}
+  .note-edited{color:var(--muted);font-size:.8rem;margin-top:.5rem}
+
+  @media(max-width:720px){
+    header{gap:.5rem}
+    .search-wrap{order:3;max-width:none;flex-basis:100%}
+    button{min-height:44px}
+    .todo-check{width:24px;height:24px}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN / REGISTER -->
+<section id="login" class="hidden">
+  <div class="box">
+    <div class="mic-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/>
+        <line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>
+      </svg>
+    </div>
+    <h1>AI PocketScribe</h1>
+    <p id="loginSub">Your AI note taker</p>
+    <form id="loginForm">
+      <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="primary" type="submit" id="loginBtn">Sign in</button>
+      <div id="loginErr"></div>
+    </form>
+    <div id="loginSwap" class="hidden">
+      <a id="swapLink">Create an account</a>
+    </div>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header>
+    <div class="brand">
+      <span class="mic-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/>
+          <line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>
+        </svg>
+      </span>
+      AI PocketScribe
+    </div>
+    <div class="search-wrap">
+      <span class="icn mono">⌕</span>
+      <input id="search" type="search" placeholder="Search notes, transcripts, action items…">
+    </div>
+    <button class="unread-pill hidden" id="unreadPill" type="button">
+      <span class="dot"></span><span id="unreadPillText"></span>
+    </button>
+    <div class="avatar-wrap">
+      <button class="avatar" id="avatarBtn" type="button" aria-haspopup="true" aria-expanded="false"></button>
+      <div class="avatar-menu hidden" id="avatarMenu">
+        <div class="who" id="avatarWho"></div>
+        <button type="button" id="menuDevice">Device &amp; account</button>
+        <button type="button" id="menuLogout">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <div class="navtabs">
+    <button id="tabLibrary" class="active">Library</button>
+    <button id="tabTodos">To-dos</button>
+  </div>
+  <main>
+    <div id="libraryView"></div>
+    <div id="todosView" class="hidden"></div>
+    <div id="deviceView" class="hidden"></div>
+  </main>
+</div>
+
+<!-- DETAIL DRAWER -->
+<div id="overlay" class="hidden">
+  <div id="drawer"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = (s, root=document) => Array.from(root.querySelectorAll(s));
+const MIC_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>`;
+
+const api = async (path, opts={}) => {
+  const r = await fetch(path, {credentials:'same-origin', headers:{'Content-Type':'application/json'}, ...opts});
+  if(r.status === 401){ showLogin(); throw new Error('unauthorized'); }
+  if(!r.ok){
+    let detail = 'HTTP ' + r.status;
+    try{ const j = await r.json(); if(j.detail) detail = j.detail; }catch{}
+    throw new Error(detail);
+  }
+  const ct = r.headers.get('content-type')||'';
+  return ct.includes('json') ? r.json() : r;
+};
+const fmtDate = iso => iso ? new Date(iso).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) : '';
+const fmtDay  = iso => iso ? new Date(iso).toLocaleDateString(undefined,{dateStyle:'medium'}) : 'never';
+const fmtShortDay = iso => iso ? new Date(iso).toLocaleDateString(undefined,{day:'2-digit',month:'short'}) : '';
+const fmtDur = s => { s=s|0; const m=Math.floor(s/60), r=s%60; return m ? `${m}m ${String(r).padStart(2,'0')}s` : `${r}s`; };
+const esc = s => (s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const todayISO = () => new Date().toISOString().slice(0,10);
+
+let me = null;
+let registrationOpen = false;
+let mode = 'signin';
+let session = null;
+
+/* ---- auth screens ---- */
+function showLogin(){
+  $('#app').classList.add('hidden'); $('#overlay').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+  $('#loginSwap').classList.toggle('hidden', !registrationOpen);
+}
+function showApp(){
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#avatarBtn').textContent = initials(me.email);
+  $('#avatarWho').textContent = me.email + (me.is_admin ? ' · administrator' : '');
+  switchView('library');
+}
+function initials(email){
+  return (email||'').split('@')[0].slice(0,2).toUpperCase();
+}
+function setMode(m){
+  mode = m;
+  const reg = m === 'register';
+  $('#loginSub').textContent = reg ? 'Create your account' : 'Your AI note taker';
+  $('#loginBtn').textContent = reg ? 'Create account' : 'Sign in';
+  $('#password').setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+  $('#swapLink').textContent = reg ? 'I already have an account' : 'Create an account';
+  $('#loginErr').textContent = '';
+}
+$('#swapLink').addEventListener('click', ()=> setMode(mode === 'register' ? 'signin' : 'register'));
+
+$('#loginForm').addEventListener('submit', async e=>{
+  e.preventDefault(); $('#loginErr').textContent='';
+  const body = JSON.stringify({email:$('#email').value.trim(), password:$('#password').value});
+  try{
+    const r = await api(mode === 'register' ? '/api/register' : '/api/login', {method:'POST', body});
+    me = r.user; $('#password').value=''; showApp();
+  }catch(err){ $('#loginErr').textContent = err.message || 'Sign-in failed'; }
+});
+
+/* ---- avatar menu ---- */
+$('#avatarBtn').addEventListener('click', ()=>{
+  const open = $('#avatarMenu').classList.toggle('hidden') === false;
+  $('#avatarBtn').setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('click', e=>{
+  if(!$('.avatar-wrap').contains(e.target)) { $('#avatarMenu').classList.add('hidden'); }
+});
+$('#menuDevice').addEventListener('click', ()=>{ $('#avatarMenu').classList.add('hidden'); switchView('device'); });
+$('#unreadPill').addEventListener('click', ()=>{
+  lib.unreadFirst = true;
+  switchView('library');
+});
+$('#menuLogout').addEventListener('click', async ()=>{
+  $('#avatarMenu').classList.add('hidden');
+  await api('/api/logout',{method:'POST'}); me = null; setMode('signin'); showLogin();
+});
+
+/* ---- top-level views ---- */
+let view = 'library';
+const VIEWS = {library:'#libraryView', todos:'#todosView', device:'#deviceView'};
+const NAVTABS = {library:'#tabLibrary', todos:'#tabTodos'};
+Object.entries(NAVTABS).forEach(([name, sel])=> $(sel).addEventListener('click',()=>switchView(name)));
+
+function switchView(v){
+  view = v;
+  Object.entries(VIEWS).forEach(([name, sel])=> $(sel).classList.toggle('hidden', name!==v));
+  Object.entries(NAVTABS).forEach(([name, sel])=> $(sel).classList.toggle('active', name===v));
+  $('.search-wrap').classList.toggle('hidden', v==='device');
+  if(v==='library') refreshLibrary();
+  else if(v==='todos') refreshTodos();
+  else refreshDevice();
+}
+
+/* ================= LIBRARY ================= */
+const lib = { segment:'all', unreadFirst:false, tag:'', hasOpenTodos:false, q:'' };
+let tagsCache = [];   // [{tag,count}], most used first
+let allNotesCache = []; // last unfiltered-by-segment fetch, for counts + unread pill
+
+let searchTimer;
+$('#search').addEventListener('input', ()=>{
+  lib.q = $('#search').value.trim();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(()=>{ if(view==='library') refreshLibrary(); }, 250);
+});
+
+async function refreshTagsCache(){
+  try{ tagsCache = await api('/api/tags'); }catch{ tagsCache = []; }
+}
+
+async function refreshLibrary(){
+  const params = new URLSearchParams();
+  if(lib.q) params.set('q', lib.q);
+  if(lib.tag) params.set('tag', lib.tag);
+  if(lib.hasOpenTodos) params.set('has_open_todos', 'true');
+  if(lib.unreadFirst) params.set('sort', 'unread_first');
+  const notes = await api('/api/notes?' + params.toString());
+  allNotesCache = notes;
+  await refreshTagsCache();
+  renderUnreadPill(notes);
+
+  const counts = {
+    all: notes.length,
+    note: notes.filter(n=>n.mode==='quicknote').length,
+    meeting: notes.filter(n=>n.mode==='meeting').length,
+  };
+  const shown = lib.segment==='all' ? notes
+    : notes.filter(n => lib.segment==='note' ? n.mode==='quicknote' : n.mode==='meeting');
+
+  const v = $('#libraryView');
+  v.innerHTML = `
+    <div class="lib-header">
+      <div class="seg" id="libSeg">
+        <button data-seg="all">All ${counts.all}</button>
+        <button data-seg="note">Notes ${counts.note}</button>
+        <button data-seg="meeting">Meetings ${counts.meeting}</button>
+      </div>
+      <div class="filter-pills">
+        <label class="filter-pill ${lib.unreadFirst?'on':''}"><input type="checkbox" id="fUnread" ${lib.unreadFirst?'checked':''}> unread first</label>
+        <label class="filter-pill ${lib.tag?'on':''} mono">tag ▾ <select id="fTag"><option value="">all</option>
+          ${tagsCache.map(t=>`<option value="${esc(t.tag)}" ${lib.tag===t.tag?'selected':''}>${esc(t.tag)} (${t.count})</option>`).join('')}
+        </select></label>
+        <label class="filter-pill ${lib.hasOpenTodos?'on':''}"><input type="checkbox" id="fOpenTodos" ${lib.hasOpenTodos?'checked':''}> has open to-dos</label>
+      </div>
+    </div>
+    <div id="libCards"></div>
+  `;
+  $$('#libSeg button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.seg===lib.segment);
+    b.addEventListener('click', ()=>{ lib.segment=b.dataset.seg; refreshLibrary(); });
+  });
+  $('#fUnread').addEventListener('change', e=>{ lib.unreadFirst=e.target.checked; refreshLibrary(); });
+  $('#fOpenTodos').addEventListener('change', e=>{ lib.hasOpenTodos=e.target.checked; refreshLibrary(); });
+  $('#fTag').addEventListener('change', e=>{ lib.tag=e.target.value; refreshLibrary(); });
+
+  renderLibCards(shown);
+}
+
+function renderUnreadPill(notes){
+  const count = notes.filter(n=>n.unread).length;
+  const pill = $('#unreadPill');
+  pill.classList.toggle('hidden', count===0);
+  $('#unreadPillText').textContent = count + (count===1 ? ' new transcription' : ' new transcriptions');
+}
+
+function renderLibCards(notes){
+  const c = $('#libCards');
+  if(!notes.length){
+    c.innerHTML = '<div class="empty">No notes yet.<br>Record something on the device and press sync.</div>';
+    return;
+  }
+  c.innerHTML = `
+    ${notes.map(cardHtml).join('')}
+    <div style="display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--muted);margin-top:6px">
+      <button class="ghost tiny mono" id="markAllRead" type="button">Mark all read</button>
+    </div>`;
+  $$('.card', c).forEach(el=> el.addEventListener('click', ()=> openNote(el.dataset.id)));
+  bindTagChipHandlers(c, refreshLibrary);
+  $('#markAllRead').addEventListener('click', async ()=>{
+    await api('/api/notes/read-all', {method:'POST'});
+    refreshLibrary();
+  });
+}
+
+function cardHtml(n){
+  const titleCls = n.unread ? 'unread' : 'read';
+  return `
+    <div class="card" data-id="${n.id}">
+      <span class="icn mono">${n.mode==='meeting'?'MEET':'NOTE'}</span>
+      <div class="body">
+        <div class="toprow">
+          <div class="titlewrap">
+            ${n.unread ? '<span class="dot" aria-label="unread"></span>' : ''}
+            <span class="title ${titleCls}">${esc(n.title)||'Untitled'}</span>
+          </div>
+          <span class="len mono">${fmtDur(n.duration_seconds)}</span>
+        </div>
+        <div class="snippet">${esc(n.snippet)||'—'}</div>
+        <div class="metarow">
+          <span class="cat-chip">${esc(n.category)||'General'}</span>
+          ${tagChipsHtml(n.id, n.tags)}
+          ${n.open_todo_count ? `<span class="todo-badge mono">${n.open_todo_count} open</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function tagChipsHtml(noteId, tags){
+  return `
+    ${tags.map(t=>`<span class="tag-chip" data-tag-chip="${noteId}">${esc(t)}<span class="x" data-remove-tag="${noteId}" data-tag="${esc(t)}" tabindex="0" role="button" aria-label="remove tag ${esc(t)}">×</span></span>`).join('')}
+    <button type="button" class="tag-add" data-add-tag="${noteId}">+ tag</button>`;
+}
+
+/* Shared between card and drawer: click "+ tag" to get an autocompleting
+   input, click × to remove a tag. `onDone` re-renders whatever container
+   the caller owns, since a tag write can change filters/counts too. */
+function bindTagChipHandlers(container, onDone){
+  container.addEventListener('click', async e=>{
+    e.stopPropagation();
+    const rm = e.target.closest('[data-remove-tag]');
+    const add = e.target.closest('[data-add-tag]');
+    if(rm){
+      const id = rm.dataset.removeTag, tag = rm.dataset.tag;
+      const current = currentTagsOf(container, id).filter(t=>t!==tag);
+      await api(`/api/notes/${id}`, {method:'PATCH', body:JSON.stringify({tags:current})});
+      onDone();
+    } else if(add){
+      const id = add.dataset.addTag;
+      const listId = 'tagsuggest-'+id;
+      const wrap = document.createElement('span');
+      wrap.innerHTML = `<input class="tag-input mono" list="${listId}" placeholder="tag">
+        <datalist id="${listId}">${tagsCache.map(t=>`<option value="${esc(t.tag)}">`).join('')}</datalist>`;
+      add.replaceWith(wrap);
+      const input = wrap.querySelector('input');
+      input.focus();
+      const commit = async () => {
+        const val = input.value.trim();
+        if(!val){ onDone(); return; }
+        const current = currentTagsOf(container, id);
+        try{
+          await api(`/api/notes/${id}`, {method:'PATCH', body:JSON.stringify({tags:[...current, val]})});
+        }catch(err){ alert(err.message); }
+        onDone();
+      };
+      input.addEventListener('keydown', ev=>{
+        if(ev.key==='Enter'){ ev.preventDefault(); commit(); }
+        else if(ev.key==='Escape'){ ev.preventDefault(); onDone(); }
+      });
+      input.addEventListener('blur', commit);
+    }
+  });
+}
+function currentTagsOf(container, noteId){
+  return $$(`[data-tag-chip="${noteId}"]`, container).map(el=>el.childNodes[0].textContent);
+}
+
+/* ================= NOTE DETAIL DRAWER ================= */
+let currentNote = null;
+
+$('#overlay').addEventListener('click', e=>{ if(e.target.id==='overlay') closeDrawer(); });
+function closeDrawer(){ $('#overlay').classList.add('hidden'); $('#drawer').innerHTML=''; currentNote=null; }
+
+async function openNote(id){
+  const n = await api('/api/notes/'+id);
+  currentNote = n;
+  $('#overlay').classList.remove('hidden');
+  showNote(n);
+  if(n.unread){
+    await api(`/api/notes/${id}/read`, {method:'POST'});
+    n.unread = false;
+    if(view==='library') refreshLibrary(); else refreshUnreadPillOnly();
+  }
+}
+async function refreshUnreadPillOnly(){
+  try{ renderUnreadPill(await api('/api/notes')); }catch{}
+}
+
+const noteHead = n => `
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap">
+    <h2><span class="inline-edit" id="dTitle" tabindex="0">${esc(n.title)||'Untitled'}</span></h2>
+    <span class="mode-pill ${n.mode==='meeting'?'meeting':''}">${n.mode==='meeting'?'meeting':'note'}</span>
+  </div>
+  <div class="drawer-meta">
+    <span class="inline-edit" id="dCategory" tabindex="0">${esc(n.category)||'General'}</span>
+    · ${fmtDate(n.date)} ${n.language?('· '+esc(n.language)):''} ${n.duration_s?('· '+fmtDur(n.duration_s)):''}
+  </div>
+  <div class="metarow" style="margin-top:.6rem" id="dTags">${tagChipsHtml(n.id, n.tags)}</div>`;
+
+// Distinguishes the two reasons a meeting can have no summary. Saying only
+// "no summary" would read as "this meeting had nothing worth noting", and an
+// empty to-do list would read as "no actions were agreed" — both wrong, so
+// the reason has to be explicit (PRD R3).
+function meetingBlockedNotice(n){
+  if(n.enrich_status==='no_engine') return `<div class="notice">
+      <strong>No meeting summary</strong>
+      <p>This meeting needs a local model or an API key. Configure one to get
+      the meeting summary and the extracted to-dos.</p>
+    </div>`;
+  if(n.enrich_status==='failed') return `<div class="notice">
+      <strong>Summarising failed</strong>
+      <p>The transcript is safe. Use "Re-run AI" below to try again.</p>
+    </div>`;
+  // Nothing went wrong here and re-running will not help, so this notice says
+  // what to change rather than what to retry.
+  if(n.enrich_status==='too_long') return `<div class="notice">
+      <strong>Too long to summarise on this machine</strong>
+      <p>The recording transcribed fine and the full transcript is saved — only
+      the summary is missing. This meeting is longer than the local model can
+      read in one go${localCap()}, and a summary written from part of a meeting
+      is worse than none at all.</p>
+      <p>Add an API key for a cloud provider in your server config to summarise
+      meetings this long.</p>
+    </div>`;
+  return '';
+}
+
+// The limit lives in the backend config; render it only if we actually know it.
+function localCap(){
+  const n = session && session.meeting_local_max_chars;
+  return n ? ` (about ${Math.round(n/1000)}k characters)` : '';
+}
+
+function topicsHtml(n){
+  const blocked = meetingBlockedNotice(n);
+  if(blocked) return blocked;
+  const ts = n.topics||[];
+  if(!ts.length) return '<div class="prose">—</div>';
+  const openHtml = (n.open||[]).length
+    ? `<h4 style="margin-top:1.1rem">Open</h4><ul class="decisions">${n.open.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`
+    : '';
+  return ts.map(t=>`<section class="topic">
+      <h4>${esc(t.headline)}</h4>
+      <div class="prose">${esc(t.discussion)}</div>
+      ${(t.decisions||[]).length
+        ? `<ul class="decisions">${t.decisions.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`
+        : ''}
+    </section>`).join('') + openHtml;
+}
+
+function showNote(n){
+  const order = n.mode==='meeting' ? ['summary','cleaned','transcript'] : ['cleaned','transcript','summary'];
+  const sections = {
+    cleaned:{label:'Cleaned', body:`<div class="prose">${esc(n.cleaned_text)||'—'}</div>`},
+    transcript:{label:'Transcript', body:`<div class="prose">${esc(n.raw_transcript)||'—'}</div>`},
+  };
+  if(n.mode==='meeting') sections.summary={label:'Summary', body:topicsHtml(n)};
+  else if(n.summary) sections.summary={label:'Summary', body:`<div class="prose">${esc(n.summary)}</div>`};
+  const tabKeys = order.filter(k=>sections[k]);
+
+  const todosHtml = n.todos.length
+    ? `<h4 style="margin:1.1rem 0 .4rem">Action items</h4>
+       <ul class="drawer-todos">${n.todos.map(t=>`<li class="${t.status==='done'?'done':''}">${t.status==='done'?'✓':'○'} ${esc(t.text)}</li>`).join('')}</ul>
+       <a class="manage-link" id="manageTodos" href="#">Manage in To-dos →</a>`
+    : '';
+  const audioHtml = n.has_audio ? `<audio controls src="/api/audio/${encodeURIComponent(n.uid)}"></audio>` : '';
+
+  $('#drawer').innerHTML = `
+    ${noteHead(n)}
+    ${audioHtml}
+    <div class="dtabs">${tabKeys.map((k,i)=>`<button data-sec="${k}" class="${i===0?'active':''}">${sections[k].label}</button>`).join('')}</div>
+    <div id="secBody">${sections[tabKeys[0]].body}</div>
+    ${todosHtml}
+    ${n.edited?`<div class="note-edited">Edited by hand ${fmtDate(n.edited_at)}.</div>`:''}
+    <div class="drawer-actions">
+      <button class="danger" id="deleteNote">Delete</button>
+      <span class="spacer"></span>
+      <button class="ghost" id="reprocess">Re-run AI</button>
+      <button class="ghost" id="editNote">Edit</button>
+      <button id="closeDrawer">Close</button>
+    </div>`;
+
+  $('#drawer').querySelectorAll('.dtabs button').forEach(b=>b.addEventListener('click',()=>{
+    $('#drawer').querySelectorAll('.dtabs button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    $('#secBody').innerHTML = sections[b.dataset.sec].body;
+  }));
+  $('#closeDrawer').addEventListener('click',closeDrawer);
+  $('#editNote').addEventListener('click',()=>editNote(n));
+  $('#deleteNote').addEventListener('click',()=>deleteNote(n));
+  const manage = $('#manageTodos');
+  if(manage) manage.addEventListener('click', e=>{ e.preventDefault(); closeDrawer(); switchView('todos'); });
+  $('#reprocess').addEventListener('click',async()=>{
+    if(n.edited && !confirm('Re-running the AI rebuilds this note from the recording and discards your edits. Continue?')) return;
+    $('#reprocess').textContent='Working…';
+    await api('/api/notes/'+n.id+'/reprocess',{method:'POST'});
+    setTimeout(async()=>{ closeDrawer(); if(view==='library') refreshLibrary(); }, 800);
+  });
+
+  bindTitleEdit(n);
+  bindCategoryEdit(n);
+  bindTagChipHandlers($('#dTags'), ()=> reopenDrawer(n.id));
+}
+
+async function reopenDrawer(id){
+  const n = await api('/api/notes/'+id);
+  currentNote = n;
+  showNote(n);
+  if(view==='library') refreshLibrary();
+}
+
+function bindTitleEdit(n){
+  const el = $('#dTitle');
+  el.addEventListener('click', ()=>{
+    if(el.querySelector('input')) return;
+    const input = document.createElement('input');
+    input.value = n.title; input.placeholder = 'Untitled';
+    el.textContent=''; el.appendChild(input); input.focus(); input.select();
+    const commit = async () => {
+      const v = input.value.trim();
+      if(v === n.title){ showNote(n); return; }
+      try{ const updated = await api(`/api/notes/${n.id}`,{method:'PATCH',body:JSON.stringify({title:v})});
+        n.title = updated.title; }catch(err){ alert(err.message); }
+      showNote(n);
+      bindTitleEdit(n); bindCategoryEdit(n);
+      if(view==='library') refreshLibrary();
+    };
+    input.addEventListener('keydown', e=>{
+      if(e.key==='Enter'){ e.preventDefault(); commit(); }
+      else if(e.key==='Escape'){ e.preventDefault(); showNote(n); }
+    });
+    input.addEventListener('blur', commit);
+  });
+}
+function bindCategoryEdit(n){
+  const el = $('#dCategory');
+  el.addEventListener('click', ()=>{
+    if(el.querySelector('input')) return;
+    const input = document.createElement('input');
+    input.value = n.category; input.placeholder = 'General';
+    el.textContent=''; el.appendChild(input); input.focus(); input.select();
+    const commit = async () => {
+      const v = input.value.trim();
+      if(v === n.category){ showNote(n); return; }
+      try{ const updated = await api(`/api/notes/${n.id}`,{method:'PATCH',body:JSON.stringify({category:v})});
+        n.category = updated.category; }catch(err){ alert(err.message); }
+      showNote(n);
+      bindTitleEdit(n); bindCategoryEdit(n);
+      if(view==='library') refreshLibrary();
+    };
+    input.addEventListener('keydown', e=>{
+      if(e.key==='Enter'){ e.preventDefault(); commit(); }
+      else if(e.key==='Escape'){ e.preventDefault(); showNote(n); }
+    });
+    input.addEventListener('blur', commit);
+  });
+}
+
+/* Edit view: the long text fields only — title/category/tags are inline-editable above. */
+function editNote(n){
+  const area = (id,label,value)=>`<label>${label}<textarea id="${id}">${esc(value)}</textarea></label>`;
+  $('#drawer').innerHTML = `
+    ${noteHead(n)}
+    <form class="edit-form" id="noteForm">
+      ${area('eCleaned','Cleaned text',n.cleaned_text)}
+      ${(n.mode==='meeting'||n.summary) ? area('eSummary','Summary',n.summary) : ''}
+      ${area('eTranscript','Transcript',n.raw_transcript)}
+      <div class="msg" id="editMsg"></div>
+      <div class="drawer-actions">
+        <button type="button" class="ghost" id="cancelEdit">Cancel</button>
+        <button type="submit" id="saveNote">Save changes</button>
+      </div>
+    </form>`;
+  // Title/category/tags are for the read view's inline editing (PRD §6.2) —
+  // this mode is deliberately just the long text fields, so those chips
+  // render for context only here and are not wired to click handlers.
+  $('#cancelEdit').addEventListener('click',()=>showNote(n));
+  $('#noteForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const body = { cleaned_text: $('#eCleaned').value, raw_transcript: $('#eTranscript').value };
+    if($('#eSummary')) body.summary = $('#eSummary').value;
+    $('#saveNote').textContent = 'Saving…';
+    try{
+      const updated = await api('/api/notes/'+n.id,{method:'PATCH',body:JSON.stringify(body)});
+      currentNote = updated;
+      showNote(updated);
+      if(view==='library') refreshLibrary();
+    }catch(err){
+      say('#editMsg', err.message);
+      $('#saveNote').textContent = 'Save changes';
+    }
+  });
+}
+
+async function deleteNote(n){
+  if(!confirm(`Delete “${n.title||'Untitled'}”? Its to-dos and the original recording go too. This cannot be undone.`)) return;
+  try{
+    await api('/api/notes/'+n.id,{method:'DELETE'});
+    closeDrawer();
+    if(view==='library') refreshLibrary();
+  }catch(err){ alert(err.message); }
+}
+
+function say(sel, text, ok=false){
+  const el = $(sel);
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+/* ================= TO-DOS ================= */
+let todoGroup = 'source';
+
+async function refreshTodos(){
+  const status = todoGroup==='done' ? 'done' : 'open';
+  const params = new URLSearchParams({status, group: todoGroup==='due' ? 'due' : 'source'});
+  const todos = await api('/api/todos?' + params.toString());
+  const openCount = todoGroup==='done' ? (await api('/api/todos?status=open')).length : todos.length;
+  const doneCount = todoGroup==='done' ? todos.length : (await api('/api/todos?status=done')).length;
+
+  const v = $('#todosView');
+  v.innerHTML = `
+    <div class="todo-toolbar">
+      <div class="seg" id="todoSeg">
+        <button data-g="source">By source</button>
+        <button data-g="due">By due date</button>
+        <button data-g="done">Done</button>
+      </div>
+      <span class="todo-meta mono">${openCount} open · ${doneCount} done · count syncs to the device</span>
+    </div>
+    <div id="todoGroups"></div>
+  `;
+  $$('#todoSeg button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.g===todoGroup);
+    b.addEventListener('click', ()=>{ todoGroup=b.dataset.g; refreshTodos(); });
+  });
+
+  renderTodoGroups(todos);
+}
+
+function renderTodoGroups(todos){
+  const c = $('#todoGroups');
+  if(!todos.length){
+    c.innerHTML = `<div class="empty">${todoGroup==='done' ? 'Nothing checked off yet.' : 'No to-dos extracted yet.'}</div>`;
+    return;
+  }
+  if(todoGroup==='due'){
+    // Flat, sorted by due date: still names each row's source note (PRD §6.3),
+    // just inline rather than under a group header.
+    c.innerHTML = `<div class="todo-group">${todos.map(t=>todoRowHtml(t, {withSource:true})).join('')}</div>`;
+  } else {
+    const byNote = [];
+    const seen = new Map();
+    for(const t of todos){
+      if(!seen.has(t.note_id)){ seen.set(t.note_id, {note_id:t.note_id, note_title:t.note_title, note_mode:t.note_mode, rows:[]}); byNote.push(seen.get(t.note_id)); }
+      seen.get(t.note_id).rows.push(t);
+    }
+    c.innerHTML = byNote.map(g => `
+      <div class="todo-group">
+        <div class="ghead">
+          <span class="icn mono" style="width:24px;height:24px;border-radius:8px;font-size:10px">${g.note_mode==='meeting'?'MEET':'NOTE'}</span>
+          <span class="title">${esc(g.note_title)||'Untitled'}</span>
+          <a class="open-link" href="#" data-open-note="${g.note_id}">Open note ↗</a>
+        </div>
+        ${g.rows.map(t=>todoRowHtml(t, {withSource:false})).join('')}
+      </div>`).join('');
+  }
+
+  $$('[data-open-note]', c).forEach(a=> a.addEventListener('click', e=>{ e.preventDefault(); openNote(a.dataset.openNote); }));
+
+  $$('.todo-check', c).forEach(cb=> cb.addEventListener('click', async ()=>{
+    await api('/api/todos/'+cb.dataset.id, {method:'PATCH', body:JSON.stringify({done: cb.dataset.done !== 'true'})});
+    refreshTodos();
+  }));
+
+  $$('.due-pill, .due-add', c).forEach(el=> el.addEventListener('click', ()=> openDueEditor(el)));
+}
+
+function todoRowHtml(t, {withSource=false}={}){
+  const overdue = t.due_date && t.status==='open' && t.due_date < todayISO();
+  const duePart = t.due_date
+    ? `<button type="button" class="due-pill ${overdue?'overdue':''}" data-id="${t.id}" data-due="${t.due_date}">
+         <span class="mono">${overdue?'overdue · ':''}${fmtShortDay(t.due_date)}</span><span class="pencil">✎</span></button>`
+    : `<button type="button" class="due-add mono" data-id="${t.id}" data-due="">+ due date</button>`;
+  const heard = t.due_from_transcript ? `<span class="heard-label">heard in the transcript</span>` : '';
+  const source = withSource
+    ? `<a href="#" class="mono" data-open-note="${t.note_id}" style="font-size:11px;color:var(--muted2)">from “${esc(t.note_title)||'Untitled'}” ↗</a>`
+    : '';
+  return `
+    <div class="todo-row">
+      <button type="button" class="todo-check ${t.status==='done'?'done':''}" data-id="${t.id}" data-done="${t.status==='done'}">${t.status==='done'?'✓':''}</button>
+      <span class="todo-text ${t.status==='done'?'done':''}">${esc(t.text)}</span>
+      ${source}
+      <span class="todo-side">${duePart}${heard}</span>
+    </div>`;
+}
+
+function openDueEditor(el){
+  const id = el.dataset.id;
+  const wrap = document.createElement('span');
+  wrap.innerHTML = `<input type="date" class="due-input" value="${el.dataset.due||''}">`;
+  el.replaceWith(wrap);
+  const input = wrap.querySelector('input');
+  input.focus();
+  // `change` (a date was picked) and `blur` (focus left the field) can both
+  // fire for one interaction; without this guard they'd race two refreshes
+  // against each other and the just-picked date could flash back to the old
+  // one if the save-less blur refresh happened to resolve last.
+  let settled = false;
+  const commit = async () => {
+    if(settled) return;
+    settled = true;
+    await api('/api/todos/'+id, {method:'PATCH', body:JSON.stringify({due_date: input.value || null})});
+    refreshTodos();
+  };
+  const cancel = () => {
+    if(settled) return;
+    settled = true;
+    refreshTodos();
+  };
+  input.addEventListener('change', commit);
+  input.addEventListener('blur', cancel);
+  input.addEventListener('keydown', e=>{ if(e.key==='Escape') cancel(); });
+}
+
+/* ================= DEVICE & ACCOUNT ================= */
+async function refreshDevice(){
+  const devices = await api('/api/devices');
+  const admins = me && me.is_admin ? await api('/api/admin/users') : null;
+  session = session || await api('/api/session');
+  const v = $('#deviceView');
+
+  v.innerHTML = `
+    <div class="backrow"><button class="ghost tiny" id="backToLibrary">← Back</button> Device &amp; account</div>
+    ${devices.length ? devices.map(deviceCardHtml).join('') : '<div class="panel"><p class="hint">No device paired yet.</p></div>'}
+
+    <div class="panel">
+      <h3>Pair another recorder</h3>
+      <div class="pair-steps">
+        <div class="pair-step"><div class="n mono">STEP 1</div><div class="t">Hold B on the new recorder to reach Config, then start the setup hotspot.</div></div>
+        <div class="pair-step"><div class="n mono">STEP 2</div><div class="t">Join the device's setup hotspot and open its portal address in any browser.</div></div>
+        <div class="pair-step"><div class="n mono">STEP 3</div><div class="t">Paste the token below with your Wi-Fi and the backend URL. The device stores it and syncs.</div></div>
+      </div>
+      <div id="newToken"></div>
+      <form id="devForm" style="margin-top:.9rem;max-width:420px">
+        <input id="devName" placeholder="Device name (e.g. desk recorder)">
+        <button type="submit">Pair a new device</button>
+        <div class="msg" id="devMsg"></div>
+      </form>
+    </div>
+
+    <div class="panel" style="display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:center">
+      <div>
+        <h3 style="margin-bottom:0">Account &amp; processing</h3>
+        <p class="hint" style="margin-top:.4rem">${esc(me.email)}${me.is_admin?' · admin':''} · transcription
+          <span class="mono">${esc(session.transcribe_engine||'mock')}</span> · enrichment
+          <span class="mono">${esc(session.llm_engine||'mock')}</span></p>
+        ${session.meeting_enrichment_available===false
+          ? '<p class="hint" style="color:var(--danger)">Meeting summaries are off: no local model or API key is configured.</p>'
+          : ''}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Change password</h3>
+      <form id="pwForm">
+        <input id="pwCur" type="password" placeholder="Current password" autocomplete="current-password" required>
+        <input id="pwNew" type="password" placeholder="New password (10+ characters)" autocomplete="new-password" required>
+        <button type="submit">Change password</button>
+        <div class="msg" id="pwMsg"></div>
+      </form>
+      <p class="hint" style="margin-top:.6rem">Changing it signs out every other browser.</p>
+    </div>
+
+    ${admins ? adminPanel(admins) : ''}`;
+
+  $('#backToLibrary').addEventListener('click', ()=> switchView('library'));
+  $('#pwForm').addEventListener('submit', onChangePassword);
+  $('#devForm').addEventListener('submit', onCreateDevice);
+  bindDeviceRowHandlers();
+  if(admins){
+    $('#userForm').addEventListener('submit', onCreateUser);
+    $$('[data-toggle]').forEach(b=>b.addEventListener('click',()=>
+      onToggleUser(b.dataset.toggle, b.dataset.active === 'true')));
+    $$('[data-del]').forEach(b=>b.addEventListener('click',()=>
+      onDeleteUser(b.dataset.del, b.dataset.email)));
+  }
+}
+
+const deviceCardHtml = d => `
+  <div class="panel device-card">
+    <span class="icn">${MIC_SVG}</span>
+    <div style="flex:1;min-width:200px">
+      <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+        <span class="status-dot ${d.revoked?'off':''}"></span>
+        <span class="name-editable" data-rename="${d.id}" tabindex="0" style="font-size:1.05rem;font-weight:600">${esc(d.name)}</span>
+        <span class="mono" style="font-size:11px;color:var(--muted2)">${d.device_id?esc(d.device_id)+' · ':''}${esc(d.token_prefix)}…</span>
+      </div>
+      <div class="hint" style="margin-top:.4rem;margin-bottom:0">
+        Last request received ${d.last_seen_at?fmtDate(d.last_seen_at):'never'} ·
+        ${d.recordings_ingested} recording${d.recordings_ingested===1?'':'s'} ingested ·
+        paired ${fmtDay(d.created_at)}
+      </div>
+    </div>
+    <div class="acts" style="display:flex;gap:8px">
+      <button class="ghost tiny" data-rename-btn="${d.id}">Rename</button>
+      <button class="danger tiny" data-revoke="${d.id}">Revoke</button>
+    </div>
+  </div>`;
+
+function bindDeviceRowHandlers(){
+  $$('[data-rename-btn]').forEach(b=>b.addEventListener('click', ()=>renameDevice(b.dataset.renameBtn)));
+  $$('[data-rename]').forEach(el=>el.addEventListener('click', ()=>renameDevice(el.dataset.rename)));
+  $$('[data-revoke]').forEach(b=>b.addEventListener('click',()=>onRevokeDevice(b.dataset.revoke)));
+}
+async function renameDevice(id){
+  const name = prompt('Rename this device');
+  if(!name) return;
+  try{ await api('/api/devices/'+id, {method:'PATCH', body:JSON.stringify({name})}); refreshDevice(); }
+  catch(err){ alert(err.message); }
+}
+
+const adminPanel = users => `
+  <div class="panel">
+    <h3>Users</h3>
+    <p class="hint">Everyone here sees only their own notes, to-dos and recordings.</p>
+    ${users.map(u=>`
+      <div class="rowline">
+        <div>
+          <div class="who">${esc(u.email)} ${u.is_admin?'<span class="cat-chip">admin</span>':''}
+            ${u.is_active?'':'<span class="cat-chip" style="color:var(--danger);border-color:var(--danger-tint)">disabled</span>'}</div>
+          <div class="sub">${u.notes} note${u.notes===1?'':'s'} · joined ${fmtDay(u.created_at)}
+            · last sign-in ${fmtDay(u.last_login_at)}</div>
+        </div>
+        <div class="acts">
+          ${u.id===me.id ? '<span class="sub">that’s you</span>' : `
+            <button class="ghost tiny" data-toggle="${u.id}" data-active="${u.is_active}">
+              ${u.is_active?'Disable':'Enable'}</button>
+            <button class="danger tiny" data-del="${u.id}" data-email="${esc(u.email)}">Delete</button>`}
+        </div>
+      </div>`).join('')}
+    <form id="userForm" style="margin-top:.9rem">
+      <input id="newEmail" type="email" placeholder="New user's email" required>
+      <input id="newPw" type="password" placeholder="Initial password (10+ characters)" autocomplete="new-password" required>
+      <label class="check"><input id="newAdmin" type="checkbox"> Make them an administrator</label>
+      <button type="submit">Add user</button>
+      <div class="msg" id="userMsg"></div>
+    </form>
+  </div>`;
+
+async function onChangePassword(e){
+  e.preventDefault();
+  try{
+    await api('/api/account/password',{method:'POST',body:JSON.stringify({
+      current_password: $('#pwCur').value, new_password: $('#pwNew').value})});
+    $('#pwCur').value = $('#pwNew').value = '';
+    say('#pwMsg','Password changed.', true);
+  }catch(err){ say('#pwMsg', err.message); }
+}
+
+async function onCreateDevice(e){
+  e.preventDefault();
+  try{
+    const r = await api('/api/devices',{method:'POST',
+      body:JSON.stringify({name:$('#devName').value.trim() || 'AI PocketScribe'})});
+    $('#newToken').innerHTML = `
+      <div class="token">${esc(r.token)}</div>
+      <p class="hint">Shown once. Paste it into the device's setup portal now — it is not stored
+      in plain text, so it cannot be shown again; losing it just means pairing again.</p>`;
+    $('#devName').value = '';
+    say('#devMsg','Paired. Token above.', true);
+    refreshDevice();
+  }catch(err){ say('#devMsg', err.message); }
+}
+
+async function onRevokeDevice(id){
+  if(!confirm('Revoke this pairing token? The device will stop syncing until you pair it again.')) return;
+  await api('/api/devices/'+id,{method:'DELETE'});
+  refreshDevice();
+}
+
+async function onCreateUser(e){
+  e.preventDefault();
+  try{
+    await api('/api/admin/users',{method:'POST',body:JSON.stringify({
+      email:$('#newEmail').value.trim(), password:$('#newPw').value,
+      is_admin:$('#newAdmin').checked})});
+    refreshDevice();
+  }catch(err){ say('#userMsg', err.message); }
+}
+
+async function onToggleUser(id, active){
+  try{ await api('/api/admin/users/'+id,{method:'PATCH',body:JSON.stringify({is_active:!active})}); }
+  catch(err){ alert(err.message); }
+  refreshDevice();
+}
+
+async function onDeleteUser(id, email){
+  if(!confirm(`Delete ${email}? Every note, to-do and audio file they own is deleted too. This cannot be undone.`)) return;
+  try{ await api('/api/admin/users/'+id,{method:'DELETE'}); }
+  catch(err){ alert(err.message); }
+  refreshDevice();
+}
+
+/* ---- boot ---- */
+(async()=>{
+  try{
+    const s = await api('/api/session');
+    session = s;
+    registrationOpen = !!s.registration_open;
+    me = s.user;
+    setMode('signin');
+    s.authenticated ? showApp() : showLogin();
+  }catch{ showLogin(); }
+})();
+</script>
+</body>
+</html>

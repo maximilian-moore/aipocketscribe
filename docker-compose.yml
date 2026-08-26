@@ -1,0 +1,128 @@
+# PocketScribe — home-server deploy (i5-9500T, 16 GB, no GPU).
+#
+#   cp backend/.env.example backend/.env    # then fill it in
+#   docker compose up -d --build            # LAN only, http://<server-ip>:8080
+#
+# To publish it on your own domain over HTTPS, pick ONE profile:
+#
+#   PS_DOMAIN=notes.example.com docker compose --profile https up -d
+#       Caddy gets a Let's Encrypt certificate itself. Needs ports 80+443
+#       forwarded to this machine and an A/AAAA record pointing at your IP.
+#
+#   TUNNEL_TOKEN=... docker compose --profile tunnel up -d
+#       Cloudflare Tunnel. No open ports, no port forwarding, works behind
+#       CGNAT — the right answer for most home connections.
+#
+# For local LLM enrichment (LLM_ENGINE=local in backend/.env) without
+# installing anything else:
+#
+#   docker compose --profile ollama up -d
+#   ./deploy/pull-model.sh
+#
+# Already run Ollama natively (e.g. for GPU passthrough)? Skip the profile
+# and point OLLAMA_URL at it instead — see docs/LOCAL_LLM.md.
+#
+# Full walkthrough: docs/DEPLOY_HOME_SERVER.md
+services:
+  backend:
+    build:
+      # Context is the repo root: the image serves the dashboard too, and that
+      # lives outside backend/.
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        # 1 = bundle faster-whisper for TRANSCRIBE_ENGINE=local. Set to 0 for a
+        # much smaller image if you transcribe in the cloud.
+        WITH_LOCAL_STT: ${WITH_LOCAL_STT:-1}
+    image: pocketscribe-backend:local
+    env_file: ./backend/.env
+    extra_hosts:
+      # Lets OLLAMA_URL=http://host.docker.internal:11434 reach a natively
+      # installed Ollama from inside this container, on Linux too (Docker
+      # Desktop already provides this on macOS/Windows without the entry).
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Published for LAN access and for the device to sync to. Once a profile
+      # below is running, you can drop this line so the ONLY way in is HTTPS.
+      - "${BIND_ADDR:-0.0.0.0}:8080:8080"
+    volumes:
+      - pocketscribe-data:/data       # sqlite db + audio  <- this is what you back up
+      - pocketscribe-models:/models   # whisper weights, re-downloaded if lost
+    restart: unless-stopped
+    # Sized to the longest thing that can be in flight: a single-shot local
+    # LLM call on a full meeting transcript (OLLAMA_TIMEOUT_S, backend/app/
+    # config.py) can now run up to 60 minutes — raised from 20 on 2026-08-23
+    # after the eval measured 23.5 min CPU-only for a 1-hour meeting, which
+    # the old ceiling would have killed. Keep this just above
+    # ollama_timeout_s: shorter, and a routine redeploy SIGKILLs an in-flight
+    # enrichment instead of letting it finish.
+    stop_grace_period: 61m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # Whisper large-v3-turbo in int8 peaks around 2.5 GB. This ceiling
+          # keeps a runaway transcription from swapping the whole server.
+          memory: ${MEM_LIMIT:-6g}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+  # --- Option A: your own domain, your own ports -----------------------------
+  caddy:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    environment:
+      # Plain default, not a ${VAR:?...} guard: Compose interpolates every
+      # service in the file whether or not its profile is active, so a required
+      # variable here would break `docker compose up` for everyone.
+      PS_DOMAIN: ${PS_DOMAIN:-}
+    ports:
+      - "80:80"       # ACME http-01 challenge + redirect to https
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # certificates — losing this re-issues them
+      - caddy-config:/config
+    restart: unless-stopped
+    depends_on: [backend]
+
+  # --- Option B: no open ports at all ----------------------------------------
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
+    restart: unless-stopped
+    depends_on: [backend]
+
+  # --- Optional: bundled local LLM (LLM_ENGINE=local) -------------------------
+  # Turnkey path — no separate Ollama install. Reached at http://ollama:11434
+  # from inside the backend container; set OLLAMA_URL to that in backend/.env.
+  # Pull the recommended model once with: ./deploy/pull-model.sh
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          # Sized for a full meeting transcript in one grammar-constrained
+          # call (engines/llm.py), not just the model weights: qwen2.5:3b's
+          # KV cache at a 32k context window measured ~3.2 GB. Same
+          # swap-prevention reasoning as the backend service's own limit above.
+          memory: ${OLLAMA_MEM_LIMIT:-6g}
+
+volumes:
+  pocketscribe-data:
+  pocketscribe-models:
+  caddy-data:
+  caddy-config:
+  ollama-models:

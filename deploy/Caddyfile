@@ -1,0 +1,58 @@
+# Caddy in front of PocketScribe.
+#
+# Used by `docker compose --profile https up -d`, which passes PS_DOMAIN in.
+# Caddy obtains and renews the Let's Encrypt certificate on its own; there is
+# no certbot, no cron job, and no renewal to forget.
+#
+# Requirements: PS_DOMAIN resolves to this machine's public IP, and ports 80
+# and 443 are forwarded to it. If your ISP blocks those or you are behind
+# CGNAT, use the `tunnel` profile instead — nothing here applies.
+
+{
+	# There is deliberately no `email` directive here. Caddy registers with
+	# Let's Encrypt anonymously, which works fine — and `email {$PS_ACME_EMAIL}`
+	# with the variable unset expands to a directive with no argument, which
+	# Caddy rejects outright, taking the whole site down rather than skipping
+	# an optional setting.
+	#
+	# To get expiry warnings by email, uncomment the next line and put your
+	# real address in it:
+	# email you@example.com
+
+	# Uncomment to test against the staging CA first. Let's Encrypt rate-limits
+	# failed issuance hard, and a wrong DNS record can burn your quota for a week.
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+{$PS_DOMAIN} {
+	encode zstd gzip
+
+	# Meeting uploads arrive as 32 KB chunks, so this is generous by a wide
+	# margin — it exists to stop someone POSTing a 10 GB body at /ingest.
+	request_body {
+		max_size 64MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		X-Frame-Options           "DENY"
+		Referrer-Policy           "same-origin"
+		-Server
+	}
+
+	reverse_proxy backend:8080 {
+		# Transcribing a 2-hour meeting on CPU takes a while, and /ingest holds
+		# the connection until the final chunk is stored. Caddy's 0 means "no
+		# timeout" rather than "fail after a minute".
+		transport http {
+			read_timeout  0
+			write_timeout 0
+		}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

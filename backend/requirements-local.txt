@@ -1,0 +1,11 @@
+# Local, CPU-only speech-to-text (TRANSCRIBE_ENGINE=local).
+#
+# faster-whisper runs Whisper through CTranslate2, which is 3-4x faster than
+# openai-whisper on CPU and, in int8, uses about a quarter of the memory. That
+# combination is what makes a large model workable on a fanless home server
+# with 16 GB of RAM and no GPU. See docs/LOCAL_WHISPER.md for model sizing.
+#
+# Installing this pulls ~400 MB of wheels (ctranslate2, av, tokenizers,
+# onnxruntime for the voice-activity filter). The model weights are separate
+# and download on first use into WHISPER_DOWNLOAD_ROOT.
+faster-whisper>=1.0.3

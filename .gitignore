@@ -1,0 +1,39 @@
+# secrets & local config
+backend/.env
+.env
+*.env.local
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.venv-test/
+venv/
+
+# data
+/data/
+backend/data/
+*.db
+*.sqlite
+backend/.tmp_*/
+
+# backups — these contain your .env and every transcript
+/backups/
+pocketscribe-*.tar.gz
+
+# whisper model cache, if you run outside Docker
+/models/
+
+# build artifacts
+firmware/pocketscribe/build/
+firmware/pocketscribe/.pio/
+*.bin
+dist/
+node_modules/
+
+# scratch DATA_DIRs a few test scripts build next to themselves
+backend/.tmp_*/
+
+# Local eval-rig compose overrides: machine-specific (GPU on/off, where the
+# model blobs live, OLLAMA_KEEP_ALIVE for sweeps). Never deployment guidance.
+docker-compose.override.yml

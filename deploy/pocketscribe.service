@@ -1,0 +1,74 @@
+# systemd unit for running PocketScribe WITHOUT Docker.
+#
+# Docker is the easier path and the one docs/DEPLOY_HOME_SERVER.md walks
+# through. Use this instead if you want Whisper talking straight to the host
+# CPU with no container layer, or you simply do not want Docker on the box.
+#
+# Install:
+#   sudo useradd --system --create-home --home-dir /var/lib/pocketscribe pocketscribe
+#   sudo mkdir -p /opt/pocketscribe && sudo chown pocketscribe: /opt/pocketscribe
+#   sudo -u pocketscribe git clone <repo> /opt/pocketscribe
+#   sudo -u pocketscribe python3 -m venv /opt/pocketscribe/.venv
+#   sudo -u pocketscribe /opt/pocketscribe/.venv/bin/pip install \
+#        -r /opt/pocketscribe/backend/requirements.txt \
+#        -r /opt/pocketscribe/backend/requirements-local.txt
+#   sudo -u pocketscribe cp /opt/pocketscribe/backend/.env.example /opt/pocketscribe/backend/.env
+#   sudo -u pocketscribe nano /opt/pocketscribe/backend/.env   # set DATA_DIR=/var/lib/pocketscribe
+#   sudo cp /opt/pocketscribe/deploy/pocketscribe.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pocketscribe
+#
+# Logs:    journalctl -u pocketscribe -f
+# Accounts: sudo -u pocketscribe /opt/pocketscribe/.venv/bin/python -m app.manage list-users
+#           (run from /opt/pocketscribe/backend)
+
+[Unit]
+Description=PocketScribe backend (AI note taker)
+Documentation=https://github.com/maximilian-moore/aipocketscribe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=pocketscribe
+Group=pocketscribe
+WorkingDirectory=/opt/pocketscribe/backend
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HOME=/var/lib/pocketscribe/models
+Environment=WHISPER_DOWNLOAD_ROOT=/var/lib/pocketscribe/models
+EnvironmentFile=/opt/pocketscribe/backend/.env
+
+# ONE worker: the processing queue is in-process and the database is SQLite.
+# Bound to 127.0.0.1, so only a reverse proxy on this host can reach it, and
+# only that proxy is trusted to set X-Forwarded-For. Trusting "*" here would
+# let anyone who can reach the port hand the login rate-limiter a fresh client
+# address on every request.
+ExecStart=/opt/pocketscribe/.venv/bin/uvicorn app.main:app \
+          --host 127.0.0.1 --port 8080 --workers 1 \
+          --proxy-headers --forwarded-allow-ips 127.0.0.1,::1
+
+Restart=on-failure
+RestartSec=5
+# Long enough for an in-flight transcription to finish rather than be killed.
+TimeoutStopSec=90
+
+# --- hardening ---------------------------------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no        # CTranslate2 JITs; leaving this on breaks Whisper
+ReadWritePaths=/var/lib/pocketscribe
+
+# Whisper will happily use every core. Leave the machine some headroom.
+CPUQuota=500%
+MemoryMax=6G
+
+[Install]
+WantedBy=multi-user.target

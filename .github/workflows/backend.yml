@@ -1,0 +1,95 @@
+name: backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push supersedes an in-flight run for the same branch.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: test suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"          # matches backend/Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run the backend test suite
+        working-directory: backend
+        env:
+          # the suite is keyless by design — engines default to "mock"
+          TRANSCRIBE_ENGINE: mock
+          LLM_ENGINE: mock
+        run: |
+          # Each test file is a standalone script with its own temp DATA_DIR.
+          # Run them all so one failure doesn't hide the rest.
+          #
+          failed=""
+          for t in test_*.py; do
+            echo "::group::$t"
+            if python "$t"; then
+              echo "$t OK"
+            else
+              echo "::error file=backend/$t::$t failed"
+              failed="$failed $t"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "FAILED:$failed"
+            exit 1
+          fi
+          echo "all backend test files passed"
+
+  image:
+    name: docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Build from the repo root: the image needs backend/ AND dashboard/.
+      - name: Build the image
+        run: docker build -f backend/Dockerfile -t pocketscribe:ci .
+
+      # Guards the regression where the SPA was left out of the build context
+      # and the dashboard 404'd behind `docker compose up`.
+      #
+      # The path is /dashboard, not /srv/dashboard: main.py derives
+      # DASHBOARD_DIR three parents up from app/main.py, which is / in the
+      # image (the app lives at /srv/app), and the Dockerfile copies the SPA
+      # to match. Asserting /srv/dashboard failed against a working image.
+      - name: Dashboard SPA is present in the image
+        run: docker run --rm pocketscribe:ci test -f /dashboard/index.html
+
+      - name: Container serves the API and the dashboard
+        run: |
+          docker run -d --name ps -p 8080:8080 pocketscribe:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8080/health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/health | grep -q '"ok":true'
+          curl -fsS http://localhost:8080/ | grep -qi '<html'
+          echo "health + dashboard OK"
+
+      - name: Container logs
+        if: always()
+        run: docker logs ps || true
+
+      - name: Clean up
+        if: always()
+        run: docker rm -f ps || true
