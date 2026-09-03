@@ -20,6 +20,9 @@ nothing to your first note on your own laptop, including flashing the board.
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains how the whole thing
 works, and is honest about where the limits are.
 
+Want to better understand how it works as well as the parts list to build your own?
+Checkout the AI PocketScribe website https://aipocketscribe.itero-digital.com/ 
+
 ---
 
 ## Try it in 2 minutes
