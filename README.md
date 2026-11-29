@@ -197,6 +197,7 @@ never reaches a remote provider).
 | Path | What it is |
 |---|---|
 | `firmware/pocketscribe/` | Arduino-ESP32 firmware — capture, microSD, Wi-Fi sync, e-paper |
+| `hardware/case/` | 3D-printable v2 case STL files (slim + MagSafe-ready) |
 | `backend/` | FastAPI service: ingest, transcription, enrichment, accounts, API |
 | `dashboard/` | Single-page dashboard, served by the backend |
 | `deploy/` | Install script, Caddy config, systemd unit, backups, model pull |
