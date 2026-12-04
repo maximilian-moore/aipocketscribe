@@ -60,8 +60,8 @@ class FakeModel:
         self.kwargs = kwargs
         FakeModel.instances.append(self)
 
-    def transcribe(self, path, **kwargs):
-        FakeModel.calls.append(kwargs)
+    def transcribe(self, audio, **kwargs):
+        FakeModel.calls.append({"audio": audio, **kwargs})
         words = FakeModel.next_text
         # Lazily, exactly like the real one: the work happens on iteration.
         return (FakeSegment(w) for w in words), FakeInfo("de", 12.5)
@@ -76,12 +76,12 @@ sys.modules["faster_whisper"] = fake_module
 from app.engines import transcribe as stt  # noqa: E402
 
 
-def make_wav(path: Path, seconds=2):
+def make_wav(path: Path, seconds=2, rate=16000, channels=1):
     with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(channels)
         w.setsampwidth(2)
-        w.setframerate(16000)
-        w.writeframes(b"\x01\x00" * 16000 * seconds)
+        w.setframerate(rate)
+        w.writeframes(b"\x01\x00" * rate * seconds * channels)
     return path
 
 
@@ -110,6 +110,51 @@ def main():
     check(call["vad_filter"] is True, "the VAD filter is on by default")
     check(call["condition_on_previous_text"] is False,
           "conditioning is off, so one bad segment cannot cascade")
+
+    # 16 kHz 16-bit mono is what the device records. Decode it in-process so
+    # faster-whisper never calls av.open (PyAV 19 dropped metadata_errors).
+    # The same assertions have to pass with numpy installed and without it.
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+    heard = call["audio"]
+    if np is not None:
+        check(isinstance(heard, np.ndarray), "a 16 kHz mono WAV is decoded without PyAV")
+        check(heard.dtype == np.float32 and heard.ndim == 1, "decoded audio is 1-D float32")
+        check(float(heard.min()) >= -1.0 and float(heard.max()) <= 1.0,
+              "decoded samples sit in [-1, 1]")
+        check(abs(float(heard[0]) - 1 / 32768.0) < 1e-7, "int16 samples are divided by 32768")
+    else:
+        check(heard == str(audio), "without numpy the WAV path is passed through")
+    stt._transcribe_draft(audio)
+    draft_audio = FakeModel.calls[-1]["audio"]
+    if np is not None:
+        check(isinstance(draft_audio, np.ndarray), "the draft tier decodes a 16 kHz mono WAV too")
+    else:
+        check(draft_audio == str(audio), "without numpy the draft tier passes the path")
+
+    low = make_wav(tmp / "low.wav", rate=8000)
+    stt.transcribe(low)
+    check(FakeModel.calls[-1]["audio"] == str(low), "an 8 kHz WAV falls back to the file path")
+    stereo = make_wav(tmp / "stereo.wav", channels=2)
+    stt.transcribe(stereo)
+    check(FakeModel.calls[-1]["audio"] == str(stereo), "a stereo WAV falls back to the file path")
+
+    # Truncated odd-byte WAV and corrupt WAV must not crash the loader.
+    odd = tmp / "odd.wav"
+    odd.write_bytes(audio.read_bytes()[:-1])
+    stt.transcribe(odd)
+    if np is not None:
+        check(isinstance(FakeModel.calls[-1]["audio"], np.ndarray),
+              "an odd-byte truncated WAV trims cleanly instead of raising ValueError")
+    else:
+        check(FakeModel.calls[-1]["audio"] == str(odd),
+              "without numpy an odd-byte WAV falls back to the file path")
+
+    corrupt = tmp / "corrupt.wav"
+    corrupt.write_bytes(b"NOT_A_RIFF_WAV" * 10)
+    check(stt._load_pcm16_wav_16k_mono(corrupt) is None, "a corrupt WAV returns None cleanly")
 
     # Loading this model costs seconds and gigabytes; doing it per recording
     # would dominate the runtime.

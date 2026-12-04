@@ -54,6 +54,22 @@ def current_user(request: Request) -> User:
 
 
 def optional_user(request: Request) -> User | None:
+    # 1. API key auth (MCP / AI Agent)
+    api_key = None
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        api_key = auth_header[7:].strip()
+    elif "X-API-Key" in request.headers:
+        api_key = request.headers["X-API-Key"].strip()
+
+    if api_key:
+        with session_scope() as s:
+            user = users.user_for_api_key(s, api_key)
+            if user is not None:
+                s.expunge(user)
+                return user
+
+    # 2. Session cookie auth (Browser dashboard)
     claim = security.read_session(request.cookies.get(COOKIE_NAME))
     if claim is None:
         return None

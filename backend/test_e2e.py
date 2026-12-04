@@ -5,7 +5,7 @@ import tempfile
 import wave
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="ps-test-"))
-os.environ.setdefault("ADMIN_EMAIL", "you@example.com")
+os.environ.setdefault("ADMIN_EMAIL", "max@example.com")
 os.environ.setdefault("ADMIN_PASSWORD", "test-pass-1234")
 os.environ.setdefault("DEVICE_PAIRING_TOKEN", "test-token")
 os.environ.setdefault("TRANSCRIBE_ENGINE", "mock")
@@ -16,7 +16,7 @@ from app.main import app  # noqa: E402
 
 client = TestClient(app)
 DEV = {"x-device-token": "test-token"}
-ADMIN = {"email": "you@example.com", "password": "test-pass-1234"}
+ADMIN = {"email": "max@example.com", "password": "test-pass-1234"}
 
 
 def make_wav(seconds=1, rate=16000):

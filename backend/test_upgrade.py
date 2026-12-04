@@ -32,7 +32,7 @@ CREATE TABLE note (
   tags VARCHAR, created_at DATETIME, updated_at DATETIME);
 CREATE INDEX ix_note_uid ON note (uid);
 CREATE TABLE todo (
-  id INTEGER PRIMARY KEY, note_id INTEGER, text VARCHAR, owner VARCHAR, due VARCHAR,
+  id INTEGER PRIMARY KEY, note_id INTEGER NOT NULL, text VARCHAR, owner VARCHAR, due VARCHAR,
   status VARCHAR, created_at DATETIME, updated_at DATETIME);
 INSERT INTO recording VALUES
  (1,'old-rec-1','dev1','quicknote','2026-01-01 10:00:00',12,
@@ -98,6 +98,27 @@ def main():
     todos = c.get("/api/todos").json()
     check(len(todos) == 1 and todos[0]["text"] == "pay the old invoice",
           "the pre-existing to-do was adopted")
+    check(todos[0]["note_id"] == 1, "and it kept its note")
+
+    # Pre-1a0ae93 databases stored todo.note_id as NOT NULL. A standalone
+    # to-do is the proof the rebuild actually dropped that constraint.
+    created = c.post("/api/todos", json={"text": "buy milk"})
+    check(created.status_code == 200 and created.json()["note_id"] is None,
+          "a standalone to-do can be created once note_id is nullable")
+    texts = {t["text"]: t["note_id"] for t in c.get("/api/todos").json()}
+    check(texts.get("pay the old invoice") == 1 and texts.get("buy milk") is None,
+          "the pre-existing to-do survived beside the new standalone one")
+
+    # Re-running init_db()/_migrate() is a no-op and all todo indexes exist.
+    from app.db import init_db  # noqa: E402
+    init_db()
+    conn = sqlite3.connect(f"{DATA}/pocketscribe.db")
+    todo_idx = {row[1] for row in conn.execute("PRAGMA index_list(todo)")}
+    note_col = [row for row in conn.execute("PRAGMA table_info(todo)") if row[1] == "note_id"][0]
+    conn.close()
+    check(note_col[3] == 0, "todo.note_id is nullable after migration")
+    check({"ix_todo_user_id", "ix_todo_note_id", "ix_todo_user_due"} <= todo_idx,
+          "rebuilt todo table keeps all expected indexes")
 
     recs = c.get("/api/recordings").json()
     check(len(recs) == 1 and recs[0]["status"] == "done", "the recording kept its status")

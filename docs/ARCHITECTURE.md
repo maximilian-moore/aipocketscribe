@@ -402,17 +402,15 @@ token** — worth knowing before you regenerate it.
 
 ## 6. Transcription: turning sound into text
 
-### 6.1 The two engines
+### 6.1 The three engines
 
 `TRANSCRIBE_ENGINE` in `backend/.env` picks one:
 
 | Engine | Needs | What it does | Trade-off |
 |---|---|---|---|
 | `local` | nothing | **faster-whisper** on your own CPU | Free and private. Slower than a hosted GPU |
+| `cloud` | `OPENAI_API_KEY` | OpenAI's hosted Whisper | Fastest and most accurate. Bills per minute, and **your audio leaves the machine** |
 | `mock` | nothing | Returns a fixed sentence. **Never reads the audio** | Only for proving the plumbing |
-
-There is no remote transcription option, by product decision: audio never
-leaves the machine, full stop.
 
 If `local` is selected but its library is missing, transcription falls back to
 `mock` and logs that it did. `GET /health` reports the *configured* engine, so
@@ -453,8 +451,7 @@ mistranscribe the other language rather than switch.
 > **Pin the full `org/model` name.** Short names go through a lookup table
 > inside faster-whisper, and one of its entries was found pointing at an
 > abandoned Hugging Face namespace that had been taken over by an unverified
-> account. See [`LOCAL_WHISPER.md`](./LOCAL_WHISPER.md) for what was found and
-> which repo id the project pins instead.
+> account. See [`LOCAL_WHISPER.md`](./LOCAL_WHISPER.md) for details.
 
 ### 6.3 The one hard failure
 
@@ -751,8 +748,9 @@ This is where expectations most need calibrating.
   is never killed — which also means a genuinely hung request hangs for a long
   time.
 
-**And the evaluation behind those model choices has known methodology gaps.**
-The important ones:
+**And the evaluation behind those model choices has known methodology gaps**
+in our internal evaluation record. The
+important ones:
 
 - Scoring is a human or LLM applying a rubric, **not code** — internally
   consistent, but not reproducible and not calibrated against a second judge.
@@ -781,8 +779,8 @@ decision*, not as benchmark results.
 - **The browser flasher is documented but not usable from a fresh clone** — the
   pre-built binary it needs is excluded from version control, so somebody has
   to build and publish it first.
-- **There is no mobile app.** Capture is the device; reading and editing is the
-  browser dashboard, which works fine on a phone.
+- **`backend/unported/` is quarantined dead code** from an earlier project.
+  It is not live and is deliberately excluded from the test run.
 - **The firmware is not built by CI.** Backend tests run automatically;
   firmware changes are verified by compiling and flashing by hand.
 - **Some older documents in `docs/` contain stale instructions.** The clearest
@@ -813,7 +811,7 @@ decision*, not as benchmark results.
 | `backend/app/config.py` | Every setting, with the reasoning for each default |
 | `dashboard/index.html` | The whole web interface |
 | `tools/device_sim.py` | Simulates the device. **The reference for the HTTP contract** |
-| `deploy/` | Install script, Caddy config, systemd unit, backup script, model pull |
+| `deploy/` | Install script, Caddy config, systemd unit, backup script |
 
 > `backend/app/config.py` is worth reading even if you never change it. Nearly
 > every default carries a comment explaining what was measured to arrive at it.
@@ -825,10 +823,7 @@ decision*, not as benchmark results.
 | Document | Covers |
 |---|---|
 | [`GETTING_STARTED.md`](./GETTING_STARTED.md) | Setting all of this up from scratch |
-| [`../backend/README.md`](../backend/README.md) | Backend internals: module map, every route, the `DATA_DIR` layout |
-| [`HARDWARE.md`](./HARDWARE.md) | What to buy, and what the board actually has on it |
 | [`HARDWARE_BRINGUP.md`](./HARDWARE_BRINGUP.md) | Peripheral-by-peripheral status on the real board, with root causes |
 | [`LOCAL_WHISPER.md`](./LOCAL_WHISPER.md) | Model sizing and tuning for transcription |
 | [`LOCAL_LLM.md`](./LOCAL_LLM.md) | Running the enrichment model locally |
 | [`USERS_AND_AUTH.md`](./USERS_AND_AUTH.md) | Accounts, pairing, and what the isolation guarantees are |
-| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Running the tests, and the two rules not to refactor away |

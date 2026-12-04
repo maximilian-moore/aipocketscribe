@@ -40,12 +40,10 @@ Measured on a 6-core desktop CPU with int8, no GPU. "Speed" is **× real time**
 `large-v3-turbo` would normally be the pick — it's `large-v3` with the decoder
 cut from 32 layers to 4, keeping almost all the accuracy at roughly 3× the
 speed. But `faster-whisper`'s *built-in* alias for `large-v3-turbo` resolves
-to a Hugging Face namespace that was abandoned and then re-claimed by an
-unverified account presenting itself as Dropbox — checked 2026-07-29, when the
-original `mobiuslabsgmbh` org no longer existed and requests for it redirected
-to a `dropbox-dash` org created in October 2025 with `isVerified: false`.
-Until a turbo checkpoint from a verified source is adopted, `large-v3` is
-slower but not at the mercy of that mapping. Note this means transcription runs a little slower
+to a Hugging Face namespace that was abandoned and then squatted by an
+unverified account impersonating Dropbox. Until a turbo checkpoint
+from a verified source is adopted, `large-v3` is slower but not at the mercy
+of that hijacked mapping. Note this means transcription runs a little slower
 than real time — fine for the background-job use case here, just don't expect
 the ~2.5× speedup turbo would give you.
 
@@ -109,7 +107,7 @@ Transcription and enrichment are different stages with different needs. With
 `TRANSCRIBE_ENGINE=local` and `LLM_ENGINE=mock` you get **real transcripts of
 what you actually said** with no API key at all — the mock enricher strips
 filler words, derives a title, and pulls out action items from that real text
-using heuristics. Titles are plainer than a hosted model's, and meeting summaries are
+using heuristics. Titles are plainer than Claude's, and meeting summaries are
 just the opening sentences.
 
 Set `LLM_ENGINE=cloud` with `CORTECS_API_KEY` when you want better titles

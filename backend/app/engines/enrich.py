@@ -93,7 +93,7 @@ def _reduce_schema(categories: list[str] | None) -> dict:
     }
 
 
-# --- v5 meeting schema (validated against a meeting fixture, 2026-08-23) ----
+# --- v5 meeting schema (validated in eval/, ported 2026-08-23) ---------------
 # Differs from _full_schema deliberately, and only for meetings:
 #   * topics[] replaces cleaned_text + summary — a topic-by-topic write-up is
 #     the deliverable; no full cleaned transcript is required.
@@ -254,7 +254,7 @@ def enrich(
     sentence containing an action cue, and in a meeting those same cues mark a
     topic being *closed* — "let's park that", "let's not decide today" — so it
     manufactures commitments nobody made. Measured on
-    a realistic 1-hour fixture: 25 keyword to-dos against 14 real ones,
+    eval/transcript_realistic.md: 25 keyword to-dos against 14 real ones,
     including explicitly-parked items. For an auto-populating to-do list that
     is worse than returning nothing, which is why this path refuses instead.
 

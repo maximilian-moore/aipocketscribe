@@ -120,9 +120,9 @@
   .card .len{font-size:11px;color:var(--muted2);white-space:nowrap}
   .card .snippet{font-size:13.5px;color:var(--muted);margin-top:5px;line-height:1.5;
     overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
-  .card .metarow{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap;align-items:center;font-size:11px}
+  .metarow{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap;align-items:center;font-size:11px}
   .cat-chip{border:1px solid var(--line);border-radius:var(--r-pill);padding:3px 9px;color:var(--muted)}
-  .tag-chip{display:flex;align-items:center;gap:5px;background:var(--chip-bg);border-radius:var(--r-pill);padding:3px 9px;color:var(--chip-ink)}
+  .tag-chip{display:inline-flex;align-items:center;gap:5px;background:var(--chip-bg);border-radius:var(--r-pill);padding:3px 9px;color:var(--chip-ink)}
   .tag-chip .x{color:#b3a695;cursor:pointer;font-family:inherit}
   .tag-chip .x:hover{color:var(--danger)}
   .tag-add{border:1px dashed var(--dashed);border-radius:var(--r-pill);padding:3px 9px;color:var(--muted2);
@@ -822,11 +822,27 @@ async function refreshTodos(){
       </div>
       <span class="todo-meta mono">${openCount} open · ${doneCount} done · count syncs to the device</span>
     </div>
+    <form id="quickAddTodoForm" style="display:flex;gap:.5rem;margin:.8rem 0;flex-wrap:wrap">
+      <input type="text" id="quickTodoText" placeholder="+ Add a task directly (e.g. Review PR, Call client...)" required style="flex:1;min-width:220px">
+      <input type="date" id="quickTodoDue" style="width:150px">
+      <button type="submit" class="ghost tiny" style="padding:.5rem 1rem">Add Task</button>
+    </form>
     <div id="todoGroups"></div>
   `;
   $$('#todoSeg button').forEach(b=>{
     b.classList.toggle('active', b.dataset.g===todoGroup);
     b.addEventListener('click', ()=>{ todoGroup=b.dataset.g; refreshTodos(); });
+  });
+
+  $('#quickAddTodoForm').addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const text = $('#quickTodoText').value.trim();
+    if(!text) return;
+    const due_date = $('#quickTodoDue').value || null;
+    try {
+      await api('/api/todos', {method:'POST', body:JSON.stringify({text, due_date})});
+      refreshTodos();
+    } catch(err){ alert(err.message); }
   });
 
   renderTodoGroups(todos);
@@ -846,15 +862,24 @@ function renderTodoGroups(todos){
     const byNote = [];
     const seen = new Map();
     for(const t of todos){
-      if(!seen.has(t.note_id)){ seen.set(t.note_id, {note_id:t.note_id, note_title:t.note_title, note_mode:t.note_mode, rows:[]}); byNote.push(seen.get(t.note_id)); }
-      seen.get(t.note_id).rows.push(t);
+      const groupKey = t.note_id || 0;
+      if(!seen.has(groupKey)){
+        seen.set(groupKey, {
+          note_id: t.note_id,
+          note_title: t.note_id ? t.note_title : 'General Tasks',
+          note_mode: t.note_mode || 'quicknote',
+          rows: []
+        });
+        byNote.push(seen.get(groupKey));
+      }
+      seen.get(groupKey).rows.push(t);
     }
     c.innerHTML = byNote.map(g => `
       <div class="todo-group">
         <div class="ghead">
-          <span class="icn mono" style="width:24px;height:24px;border-radius:8px;font-size:10px">${g.note_mode==='meeting'?'MEET':'NOTE'}</span>
+          <span class="icn mono" style="width:24px;height:24px;border-radius:8px;font-size:10px">${!g.note_id ? 'TASK' : (g.note_mode==='meeting'?'MEET':'NOTE')}</span>
           <span class="title">${esc(g.note_title)||'Untitled'}</span>
-          <a class="open-link" href="#" data-open-note="${g.note_id}">Open note ↗</a>
+          ${g.note_id ? `<a class="open-link" href="#" data-open-note="${g.note_id}">Open note ↗</a>` : ''}
         </div>
         ${g.rows.map(t=>todoRowHtml(t, {withSource:false})).join('')}
       </div>`).join('');
@@ -864,6 +889,13 @@ function renderTodoGroups(todos){
 
   $$('.todo-check', c).forEach(cb=> cb.addEventListener('click', async ()=>{
     await api('/api/todos/'+cb.dataset.id, {method:'PATCH', body:JSON.stringify({done: cb.dataset.done !== 'true'})});
+    refreshTodos();
+  }));
+
+  $$('[data-del-todo]', c).forEach(b=> b.addEventListener('click', async (e)=>{
+    e.stopPropagation();
+    if(!confirm('Delete this to-do?')) return;
+    await api('/api/todos/'+b.dataset.delTodo, {method:'DELETE'});
     refreshTodos();
   }));
 
@@ -878,14 +910,14 @@ function todoRowHtml(t, {withSource=false}={}){
     : `<button type="button" class="due-add mono" data-id="${t.id}" data-due="">+ due date</button>`;
   const heard = t.due_from_transcript ? `<span class="heard-label">heard in the transcript</span>` : '';
   const source = withSource
-    ? `<a href="#" class="mono" data-open-note="${t.note_id}" style="font-size:11px;color:var(--muted2)">from “${esc(t.note_title)||'Untitled'}” ↗</a>`
+    ? (t.note_id ? `<a href="#" class="mono" data-open-note="${t.note_id}" style="font-size:11px;color:var(--muted2)">from “${esc(t.note_title)||'Untitled'}” ↗</a>` : `<span class="mono" style="font-size:11px;color:var(--muted2)">General Task</span>`)
     : '';
   return `
     <div class="todo-row">
       <button type="button" class="todo-check ${t.status==='done'?'done':''}" data-id="${t.id}" data-done="${t.status==='done'}">${t.status==='done'?'✓':''}</button>
       <span class="todo-text ${t.status==='done'?'done':''}">${esc(t.text)}</span>
       ${source}
-      <span class="todo-side">${duePart}${heard}</span>
+      <span class="todo-side">${duePart}${heard}<button type="button" class="ghost tiny danger" data-del-todo="${t.id}" title="Delete task" style="padding:.1rem .4rem;margin-left:6px;border:0;color:var(--muted2)">✕</button></span>
     </div>`;
 }
 
@@ -918,11 +950,19 @@ function openDueEditor(el){
 }
 
 /* ================= DEVICE & ACCOUNT ================= */
+let activeNewKeySnippet = null;
+let showRevokedKeys = false;
+
 async function refreshDevice(){
   const devices = await api('/api/devices');
+  const keys = await api('/api/keys');
   const admins = me && me.is_admin ? await api('/api/admin/users') : null;
   session = session || await api('/api/session');
   const v = $('#deviceView');
+
+  const activeKeys = keys.filter(k => !k.revoked);
+  const revokedKeys = keys.filter(k => k.revoked);
+  const displayedKeys = showRevokedKeys ? keys : activeKeys;
 
   v.innerHTML = `
     <div class="backrow"><button class="ghost tiny" id="backToLibrary">← Back</button> Device &amp; account</div>
@@ -941,6 +981,42 @@ async function refreshDevice(){
         <button type="submit">Pair a new device</button>
         <div class="msg" id="devMsg"></div>
       </form>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+        <h3 style="margin-bottom:0">AI Agents &amp; MCP Integration</h3>
+        ${revokedKeys.length ? `
+          <button type="button" class="ghost tiny" id="toggleRevokedBtn" style="font-size:11px">
+            ${showRevokedKeys ? 'Hide revoked keys' : `Show revoked keys (${revokedKeys.length})`}
+          </button>` : ''}
+      </div>
+      <p class="hint" style="margin-top:.4rem">
+        Connect Claude Desktop, Cursor, Antigravity or any MCP client to access and modify your notes and to-dos.
+      </p>
+
+      ${displayedKeys.length ? displayedKeys.map(apiKeyCardHtml).join('') : '<p class="hint" style="margin-top:.5rem">No active API keys.</p>'}
+
+      ${activeNewKeySnippet ? `
+        <div class="panel" style="background:#f0fdf4;border:1px solid #86efac;margin-top:1.2rem;position:relative;padding:1.2rem">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <strong style="color:var(--ok);font-size:1rem">✓ New API Key Generated (${esc(activeNewKeySnippet.name)})</strong>
+            <button class="ghost tiny" id="dismissKeyBtn" style="border:0;padding:.2rem .5rem">Dismiss ✕</button>
+          </div>
+          <div class="token" style="background:#fff;border-color:var(--ok);margin:.6rem 0;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <code class="mono" style="font-weight:600;font-size:.9rem;user-select:all">${esc(activeNewKeySnippet.key)}</code>
+            <button class="primary tiny" id="copyKeyBtn" style="flex:none">📋 Copy</button>
+          </div>
+          <p class="hint" style="margin:0 0 .8rem 0">Shown once. Copy this key now — it cannot be retrieved again.</p>
+          <div style="font-weight:600;font-size:.88rem;margin-bottom:.3rem">Ready-to-use MCP Configuration (Claude / Cursor / Antigravity):</div>
+          <pre class="mono" style="background:#fff;padding:.8rem;border:1px solid var(--line);border-radius:10px;font-size:.8rem;overflow-x:auto;user-select:all;margin:0">${esc(activeNewKeySnippet.configSnippet)}</pre>
+        </div>` : ''}
+
+      <form id="keyForm" style="margin-top:.9rem;max-width:480px;display:flex;gap:.5rem;flex-wrap:wrap">
+        <input id="keyName" placeholder="Key label (e.g. Claude Desktop, Work Cursor)" style="flex:1;min-width:200px">
+        <button type="submit" class="ghost">Generate Key</button>
+      </form>
+      <div class="msg" id="keyMsg"></div>
     </div>
 
     <div class="panel" style="display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:center">
@@ -971,7 +1047,9 @@ async function refreshDevice(){
   $('#backToLibrary').addEventListener('click', ()=> switchView('library'));
   $('#pwForm').addEventListener('submit', onChangePassword);
   $('#devForm').addEventListener('submit', onCreateDevice);
+  $('#keyForm').addEventListener('submit', onCreateApiKey);
   bindDeviceRowHandlers();
+  bindKeyRowHandlers();
   if(admins){
     $('#userForm').addEventListener('submit', onCreateUser);
     $$('[data-toggle]').forEach(b=>b.addEventListener('click',()=>
@@ -979,6 +1057,103 @@ async function refreshDevice(){
     $$('[data-del]').forEach(b=>b.addEventListener('click',()=>
       onDeleteUser(b.dataset.del, b.dataset.email)));
   }
+}
+
+const apiKeyCardHtml = k => `
+  <div class="panel device-card" style="margin-top:.7rem;padding:.9rem 1.2rem;${k.revoked ? 'opacity:.8;background:#faf9f7;' : ''}">
+    <div class="icn mono" style="background:${k.revoked ? 'var(--chip-bg)' : 'var(--tint)'};color:${k.revoked ? 'var(--muted)' : 'var(--tint-ink)'};font-weight:600">MCP</div>
+    <div style="flex:1;min-width:200px">
+      <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+        <span class="status-dot ${k.revoked?'off':''}"></span>
+        <span style="font-size:1.02rem;font-weight:600">${esc(k.name)}</span>
+        <span class="mono" style="font-size:11px;color:var(--muted2)">${esc(k.key_prefix)}…</span>
+        ${k.revoked ? '<span class="cat-chip" style="color:var(--danger);border-color:var(--danger-tint);font-size:10px">revoked</span>' : ''}
+      </div>
+      <div class="hint" style="margin-top:.4rem;margin-bottom:0">
+        Created ${fmtDay(k.created_at)} · Last used ${k.last_used_at ? fmtDate(k.last_used_at) : 'never'}
+      </div>
+    </div>
+    <div class="acts" style="display:flex;gap:8px">
+      ${!k.revoked ? `<button class="danger tiny" data-revoke-key="${k.id}">Revoke</button>` : `<button class="danger tiny" data-delete-key="${k.id}">Delete</button>`}
+    </div>
+  </div>`;
+
+function bindKeyRowHandlers(){
+  $$('[data-revoke-key]').forEach(b=>b.addEventListener('click', ()=>onRevokeApiKey(b.dataset.revokeKey)));
+  $$('[data-delete-key]').forEach(b=>b.addEventListener('click', ()=>onDeleteApiKey(b.dataset.deleteKey)));
+
+  const toggleBtn = $('#toggleRevokedBtn');
+  if(toggleBtn){
+    toggleBtn.addEventListener('click', ()=>{
+      showRevokedKeys = !showRevokedKeys;
+      refreshDevice();
+    });
+  }
+
+  const dismissBtn = $('#dismissKeyBtn');
+  if(dismissBtn){
+    dismissBtn.addEventListener('click', ()=>{
+      activeNewKeySnippet = null;
+      refreshDevice();
+    });
+  }
+
+  const copyBtn = $('#copyKeyBtn');
+  if(copyBtn && activeNewKeySnippet){
+    copyBtn.addEventListener('click', async ()=>{
+      try {
+        await navigator.clipboard.writeText(activeNewKeySnippet.key);
+        copyBtn.textContent = '✓ Copied!';
+        setTimeout(()=>{ if($('#copyKeyBtn')) $('#copyKeyBtn').textContent = '📋 Copy'; }, 2000);
+      } catch(err){
+        prompt('Copy your API key:', activeNewKeySnippet.key);
+      }
+    });
+  }
+}
+
+async function onCreateApiKey(e){
+  e.preventDefault();
+  try{
+    const name = $('#keyName').value.trim() || 'AI Agent / MCP';
+    const r = await api('/api/keys', {method:'POST', body:JSON.stringify({name})});
+    const currentOrigin = window.location.origin;
+    const configSnippet = JSON.stringify({
+      mcpServers: {
+        "ai-scribe": {
+          "command": "python3",
+          "args": ["<path-to-ai-scribe>/mcp/server.py"],
+          "env": {
+            "AI_SCRIBE_URL": currentOrigin,
+            "AI_SCRIBE_API_KEY": r.key
+          }
+        }
+      }
+    }, null, 2);
+
+    activeNewKeySnippet = {
+      key: r.key,
+      name: r.name,
+      configSnippet: configSnippet
+    };
+    refreshDevice();
+  }catch(err){ say('#keyMsg', err.message); }
+}
+
+async function onRevokeApiKey(id){
+  if(!confirm('Revoke this API key? Connected AI agents using it will stop working immediately.')) return;
+  try{
+    await api('/api/keys/'+id, {method:'DELETE'});
+    refreshDevice();
+  }catch(err){ alert(err.message); }
+}
+
+async function onDeleteApiKey(id){
+  if(!confirm('Permanently delete this key record?')) return;
+  try{
+    await api('/api/keys/'+id+'?permanent=true', {method:'DELETE'});
+    refreshDevice();
+  }catch(err){ alert(err.message); }
 }
 
 const deviceCardHtml = d => `

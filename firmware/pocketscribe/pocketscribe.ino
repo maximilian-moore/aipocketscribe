@@ -28,7 +28,7 @@
 //   Waking from deep sleep: one press of B, of any length. The press is
 //   consumed — it wakes to Home and never also starts a recording.
 //
-// See docs/ for flashing + Wi-Fi setup.
+// See PRD.md §6 for the full behaviour and docs/ for flashing + Wi-Fi setup.
 // Libraries: WiFiManager, GxEPD2, ArduinoJson, ESP32 core (SD_MMC, I2S, Wire).
 #include <Arduino.h>
 #include <SD_MMC.h>

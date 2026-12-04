@@ -1,9 +1,9 @@
 """Admin CLI — the way back in when nobody can log in.
 
   docker compose exec backend python -m app.manage list-users
-  docker compose exec backend python -m app.manage create-user you@example.com --admin
-  docker compose exec backend python -m app.manage reset-password you@example.com
-  docker compose exec backend python -m app.manage pair-device you@example.com --name "e-paper"
+  docker compose exec backend python -m app.manage create-user max@example.com --admin
+  docker compose exec backend python -m app.manage reset-password max@example.com
+  docker compose exec backend python -m app.manage pair-device max@example.com --name "e-paper"
 
 Passwords are prompted for (never echoed) unless --password is given; typing a
 password as an argument leaves it in your shell history, so it is opt-in.

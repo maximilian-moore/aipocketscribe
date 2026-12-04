@@ -105,8 +105,52 @@ def reset_chunks(user_id: int, uid: str) -> None:
     d = _chunk_dir_path(user_id, uid)
     if not d.exists():
         return
+    _unlink_parts(d)
+
+
+def discard_chunks(user_id: int, uid: str) -> bool:
+    """Drop a buffered upload and the directory holding it.
+
+    Distinct from reset_chunks(), which is the upload path's own "start this
+    file from the beginning" and deliberately leaves the directory in place for
+    the chunks about to arrive. Nothing more is coming here: this is the app's
+    connection check taking back the one chunk it sent to prove /ingest works
+    (MA-27), and an empty directory left behind on every run is the small leak
+    that check would otherwise be.
+
+    Returns whether there was anything to drop, so a caller can tell "cleaned
+    up" from "there was nothing there" rather than guessing.
+    """
+    d = _chunk_dir_path(user_id, uid)
+    if not d.exists():
+        return False
+    had = any(d.glob("*.part"))
+    _unlink_parts(d)
+    try:
+        d.rmdir()
+    except OSError as e:
+        # Something is still in there, or still holding it open. The parts are
+        # gone either way, which is the part that matters.
+        log.warning("could not remove %s: %s", d, e)
+    return had
+
+
+def _unlink_parts(d: Path) -> None:
+    """Delete this recording's buffered parts, tolerating one being busy.
+
+    `missing_ok=True` covers only FileNotFoundError. The live draft transcript
+    reads these same files from a background thread, and on Windows unlinking a
+    file another thread has open raises PermissionError — which, escaping from
+    the final chunk's request, would 500 the upload *after* the row was
+    committed and *before* the pipeline was enqueued, stranding the recording
+    in `received`. A stranded part is untidy; a stranded recording is a lost
+    one, so the read is never allowed to break the write.
+    """
     for p in d.glob("*.part"):
-        p.unlink(missing_ok=True)
+        try:
+            p.unlink(missing_ok=True)
+        except OSError as e:
+            log.warning("could not remove %s yet: %s", p, e)
 
 
 def chunk_progress(user_id: int, uid: str) -> tuple[int, int]:
@@ -127,6 +171,54 @@ def chunk_progress(user_id: int, uid: str) -> tuple[int, int]:
             return seq, total
         total += part.stat().st_size
         seq += 1
+
+
+def prefix_state(user_id: int, uid: str, *, from_seq: int = 0,
+                 from_bytes: int = 0) -> tuple[list[Path], int]:
+    """The contiguous run of buffered chunks: (paths in seq order, total bytes).
+
+    Same rule as chunk_progress(): the run stops at the first gap, because a
+    part sitting past a hole is not part of a playable prefix. Returns paths
+    rather than contents — the live draft transcript (engines/transcribe.py)
+    streams them into a temp file, and a 38-minute PCM recording is ~73 MB,
+    which is not a thing to hold in memory to answer a poll.
+
+    `from_seq`/`from_bytes` continue a run the caller has already measured, so
+    a poll behind a long recording re-stats only what is new rather than the
+    whole directory every three seconds. The returned list still starts at seq
+    0, because that is what a reader of the audio needs. A caller passing an
+    offset has to cope with the run having been reset underneath it — seq 0
+    arriving again wipes the directory — and the byte total coming back
+    *smaller* than what was passed in is the signal for that.
+
+    Creates nothing: this is reachable by GET.
+    """
+    d = _chunk_dir_path(user_id, uid)
+    if not d.exists():
+        return [], 0
+    parts = [d / f"{seq:06d}.part" for seq in range(from_seq)]
+    total = from_bytes
+    seq = from_seq
+    while True:
+        part = d / f"{seq:06d}.part"
+        try:
+            total += part.stat().st_size
+        except OSError:
+            # Missing, or vanished as the upload path cleaned up behind us.
+            return parts, total
+        parts.append(part)
+        seq += 1
+
+
+def has_pending_chunks(user_id: int, uid: str) -> bool:
+    """Is there a buffered upload for this recording?
+
+    Distinguishes "this account has an upload in flight under that uid" from
+    "that uid means nothing here" — which is what lets the draft and progress
+    endpoints 404 on another account's uid instead of reporting an empty
+    upload. Creates nothing.
+    """
+    return _chunk_dir_path(user_id, uid).exists()
 
 
 def assemble(user_id: int, uid: str, ext: str = "wav") -> Path:
@@ -151,8 +243,7 @@ def cleanup_chunks(user_id: int, uid: str) -> None:
     d = _chunk_dir_path(user_id, uid)
     if not d.exists():
         return
-    for p in d.glob("*.part"):
-        p.unlink(missing_ok=True)
+    _unlink_parts(d)
     try:
         d.rmdir()
     except OSError:

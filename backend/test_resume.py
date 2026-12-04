@@ -11,7 +11,7 @@ import tempfile
 import wave
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="ps-resume-"))
-os.environ.setdefault("ADMIN_EMAIL", "you@example.com")
+os.environ.setdefault("ADMIN_EMAIL", "max@example.com")
 os.environ.setdefault("ADMIN_PASSWORD", "test-pass-1234")
 os.environ.setdefault("DEVICE_PAIRING_TOKEN", "test-token")
 os.environ.setdefault("TRANSCRIBE_ENGINE", "mock")
@@ -134,6 +134,33 @@ def main():
     check(audio2.status_code == 200, "the restarted recording has audio")
     check(audio2.content == big, "restarting at seq 0 discards the earlier attempt")
     check(len(audio2.content) < len(small), "no stale tail was concatenated on")
+
+    # --- discarding a probe upload (MA-27) ------------------------------------
+    # The app's connection check proves /ingest works end to end by sending one
+    # real chunk to a throwaway uid. Without a way to take that chunk back,
+    # every run of the check would leave audio in incoming/ for ever.
+    probe = "probe-abc123"
+    send(probe, 0, b"P" * 512)
+    check(progress(probe)["bytes"] == 512, "the probe chunk arrived")
+
+    dropped = client.delete(f"/device/uploads/{probe}", headers=DEV)
+    check(dropped.status_code == 200, "the probe upload can be discarded")
+    check(dropped.json()["discarded"] is True, "and it says it dropped something")
+    check(progress(probe)["bytes"] == 0, "nothing is left buffered")
+    check(progress(probe)["complete"] is False, "and no recording was created")
+
+    again = client.delete(f"/device/uploads/{probe}", headers=DEV)
+    check(again.status_code == 200, "discarding twice is not an error")
+    check(again.json()["discarded"] is False, "and it says there was nothing left")
+
+    # It must never become a way to interfere with a real recording.
+    stored = client.delete(f"/device/uploads/{uid2}", headers=DEV)
+    check(stored.status_code == 409, "an assembled recording is refused")
+    check(client.get(f"/device/recordings/{uid2}/audio", headers=DEV).status_code == 200,
+          "and its audio is untouched")
+
+    check(client.delete(f"/device/uploads/{probe}").status_code == 401,
+          "discarding needs a device token")
 
     print("\nALL RESUME CHECKS PASSED")
 
