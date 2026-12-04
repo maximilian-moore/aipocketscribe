@@ -35,7 +35,7 @@
 namespace net {
 
 struct Config {
-  String backendUrl;   // e.g. http://192.168.1.50:8080
+  String backendUrl;   // e.g. http://192.168.1.20:8080
   String token;        // device pairing token (matches backend .env)
   String deviceId;     // stable per-device id
   String wifi1SSID;    // primary WiFi

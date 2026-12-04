@@ -7,7 +7,7 @@ built-in mock heuristics. A small model running on your own machine via
 and the transcript never leaves the house — while still doing real
 extraction instead of the mock's keyword matching.
 
-This is genuinely a small model, not a scaled-down frontier model. Expect it to be
+This is genuinely a small model, not a scaled-down Claude. Expect it to be
 noticeably plainer than the cloud path — this feature exists to find out
 whether "small and private" is good enough for your notes, not to match
 GPT-4-class quality.
@@ -16,7 +16,7 @@ GPT-4-class quality.
 
 **`gemma4:e4b` is the recommended and only supported model.** `OLLAMA_MODEL`
 still accepts any Ollama tag, but nothing else has been tested against this
-pipeline's actual output. An eval run (2026-08-23) scored `gemma4:e4b`
+pipeline's actual output — the eval (`eval/`, 2026-08-23) ran `gemma4:e4b`
 against `gemma4:e2b` and `qwen2.5:7b` on realistic and real-recorded meeting
 fixtures, and the alternatives were rejected on real defects, not just lower
 scores: `gemma4:e2b` invented decisions (promoted "consider X" / "explore Y"
@@ -138,8 +138,9 @@ mark a topic being *closed* in a meeting, so it manufactures action items
 nobody agreed to. For a to-do list that populates itself automatically,
 that is worse than showing nothing, so a meeting with no working LLM is
 stored with its transcript and an explicit "no summary" state instead —
-visible in the dashboard, not silently degraded. See the enrichment routing
-design for the full reasoning.
+visible in the dashboard, not silently degraded. See
+[`ARCHITECTURE.md` §7](./ARCHITECTURE.md#7-enrichment-turning-text-into-a-note)
+for the full routing rules.
 
 Check the backend logs for what `warmup_local()` found at startup, or what
 a specific enrichment failure logged when it happened.

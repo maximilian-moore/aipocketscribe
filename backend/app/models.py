@@ -1,4 +1,4 @@
-"""Database models.
+"""Database models (see PRD.md §8).
 
 Everything a user creates — recordings, notes, to-dos, devices — carries a
 `user_id`. That column is the tenancy boundary: no API handler may query these
@@ -56,6 +56,20 @@ class Device(SQLModel, table=True):
     last_seen_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=now)
     revoked: bool = False
+
+
+class ApiKey(SQLModel, table=True):
+    """A scoped API key for AI agents and MCP clients. The plaintext token
+    (psk_live_...) is shown once, then only its keyed hash is kept."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = "AI Agent / MCP"
+    key_hash: str = Field(index=True, unique=True)
+    key_prefix: str = ""                   # e.g. "psk_live_a1b2..."
+    created_at: datetime = Field(default_factory=now)
+    last_used_at: Optional[datetime] = None
+    revoked: bool = False
+
 
 
 class Recording(SQLModel, table=True):
@@ -127,7 +141,7 @@ class Note(SQLModel, table=True):
 class Todo(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(default=0, foreign_key="user.id", index=True)
-    note_id: int = Field(foreign_key="note.id", index=True)
+    note_id: Optional[int] = Field(default=None, foreign_key="note.id", index=True, nullable=True)
     text: str
     owner: Optional[str] = None
     due: Optional[str] = None

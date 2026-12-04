@@ -102,6 +102,18 @@ def hash_device_token(token: str) -> str:
     return hmac.new(server_secret(), token.encode(), hashlib.sha256).hexdigest()
 
 
+# --- API keys (MCP / agent access) -------------------------------------------
+def new_api_key() -> str:
+    """A secret token for MCP clients and AI agents (psk_live_...)."""
+    return f"psk_live_{secrets.token_urlsafe(32)}"
+
+
+def hash_api_key(key: str) -> str:
+    """Keyed hash for storing API keys securely."""
+    return hmac.new(server_secret(), key.encode(), hashlib.sha256).hexdigest()
+
+
+
 # --- session tokens ----------------------------------------------------------
 def issue_session(user_id: int, token_version: int, ttl_days: int | None = None) -> str:
     """Signed, self-contained session cookie value: user.expiry.version.sig

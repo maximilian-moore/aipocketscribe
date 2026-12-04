@@ -9,3 +9,7 @@
 # onnxruntime for the voice-activity filter). The model weights are separate
 # and download on first use into WHISPER_DOWNLOAD_ROOT.
 faster-whisper>=1.0.3
+# PyAV 19.0.0 removed metadata_errors, which faster-whisper==1.2.1 still
+# passes to av.open(...). Keep >=16 so pip does not backtrack to older FFmpeg
+# wheels.
+av>=16,<19

@@ -30,6 +30,7 @@ firmware/
 tools/
 docs/
 *.bin
+PRD.md
 
 # editor / OS noise
 .vscode/

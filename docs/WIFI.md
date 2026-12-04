@@ -22,7 +22,7 @@ credentials, and you can change networks later without reflashing.
 3. A **configuration page opens automatically** (if not, browse to `http://192.168.4.1`).
 4. Tap **Configure Wi-Fi**, pick your home network, and enter its password.
 5. Also fill in the two custom fields:
-   - **Backend URL** — where your server runs, e.g. `http://192.168.1.50:8080`,
+   - **Backend URL** — where your server runs, e.g. `http://192.168.1.20:8080`,
      or your public address, e.g. `https://notes.example.com`
    - **Pairing token** — generate one in the dashboard under
      **Settings → Devices → Pair a new device**. It is shown only once, so copy

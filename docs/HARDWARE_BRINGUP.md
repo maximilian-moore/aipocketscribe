@@ -405,7 +405,8 @@ string regardless of what was recorded. Fixing the mic gets real audio onto the
 backend, but the notes stay canned until the engine changes:
 
 ```dotenv
-TRANSCRIBE_ENGINE=local
+TRANSCRIBE_ENGINE=cloud
+OPENAI_API_KEY=sk-...
 LLM_ENGINE=cloud
 CORTECS_API_KEY=ck-...
 ```

@@ -38,6 +38,10 @@ jobs:
           # Each test file is a standalone script with its own temp DATA_DIR.
           # Run them all so one failure doesn't hide the rest.
           #
+          # This glob is deliberately non-recursive: backend/unported/tests/
+          # holds suites from the AI-note-taker merge that target a different
+          # data model and are not expected to pass yet. See
+          # backend/unported/README.md before moving anything back here.
           failed=""
           for t in test_*.py; do
             echo "::group::$t"

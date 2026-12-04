@@ -27,7 +27,7 @@ copy-paste brief you can hand to Claude.
 Clone the repo first:
 ```bash
 git clone https://github.com/maximilian-moore/aipocketscribe.git
-cd aipocketscribe/firmware/pocketscribe
+cd AI-Scribe/firmware/pocketscribe
 ```
 
 ### USB driver

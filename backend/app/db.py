@@ -78,6 +78,81 @@ def _columns(conn, table: str) -> set[str]:
     return {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
 
 
+def _relax_todo_note_id() -> None:
+    """Drop NOT NULL on todo.note_id for databases created before 1a0ae93.
+
+    SQLite cannot change a column's nullability in place, and create_all
+    will not alter a table that already exists, so a standalone to-do
+    (note_id NULL) 500s on those files. No-op when note_id is already
+    nullable.
+
+    Runs on a raw DBAPI connection with ``isolation_level=None`` inside an
+    explicit ``BEGIN IMMEDIATE ... COMMIT`` so pysqlite does not auto-commit
+    before DDL — a crash mid-rebuild rolls back cleanly instead of leaving
+    ``todo`` dropped or ``todo__note_id`` stranded.
+    """
+    raw_conn = _engine.raw_connection()
+    dbapi_conn = raw_conn.driver_connection
+    orig_isolation = dbapi_conn.isolation_level
+    try:
+        cur = raw_conn.cursor()
+        tables = {
+            row[0] for row in cur.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        if "todo" not in tables:
+            return
+        rows = list(cur.execute("PRAGMA table_info(todo)"))
+        note = next((row for row in rows if row[1] == "note_id"), None)
+        if note is None or note[3] != 1:
+            return
+
+        names: list[str] = []
+        decls: list[str] = []
+        for row in rows:
+            name, typ, notnull, default, pk = row[1], row[2], row[3], row[4], row[5]
+            qname = name.replace('"', '""')
+            names.append(qname)
+            if name == "note_id":
+                decls.append('"note_id" INTEGER')
+                continue
+            decl = f'"{qname}" {typ}'.rstrip()
+            if pk:
+                decl += " PRIMARY KEY"
+            if notnull:
+                decl += " NOT NULL"
+            if default is not None:
+                decl += f" DEFAULT {default}"
+            decls.append(decl)
+        if "user_id" in names:
+            decls.append('FOREIGN KEY("user_id") REFERENCES "user"("id")')
+        decls.append('FOREIGN KEY("note_id") REFERENCES "note"("id")')
+
+        log.info("migrating: rebuilding todo so note_id is nullable")
+        raw_conn.commit()
+        dbapi_conn.isolation_level = None
+        cur.execute("BEGIN IMMEDIATE")
+        try:
+            cur.execute("DROP TABLE IF EXISTS todo__note_id")
+            cur.execute("CREATE TABLE todo__note_id (" + ", ".join(decls) + ")")
+            cols = ", ".join(f'"{name}"' for name in names)
+            cur.execute(f"INSERT INTO todo__note_id ({cols}) SELECT {cols} FROM todo")
+            cur.execute("DROP TABLE todo")
+            cur.execute("ALTER TABLE todo__note_id RENAME TO todo")
+            cur.execute("CREATE INDEX IF NOT EXISTS ix_todo_user_id ON todo (user_id)")
+            cur.execute("CREATE INDEX IF NOT EXISTS ix_todo_note_id ON todo (note_id)")
+            cur.execute("CREATE INDEX IF NOT EXISTS ix_todo_user_due ON todo (user_id, due_date)")
+            cur.execute("COMMIT")
+        except Exception:
+            if dbapi_conn.in_transaction:
+                cur.execute("ROLLBACK")
+            raise
+    finally:
+        dbapi_conn.isolation_level = orig_isolation
+        raw_conn.close()
+
+
 def _migrate() -> None:
     with _engine.begin() as conn:
         tables = {
@@ -131,6 +206,8 @@ def _migrate() -> None:
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_recording_user_uid "
                 "ON recording (user_id, uid)"
             ))
+
+    _relax_todo_note_id()
 
 
 def adopt_orphan_rows(user_id: int) -> int:

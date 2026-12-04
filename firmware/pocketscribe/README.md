@@ -2,12 +2,7 @@
 
 Firmware for the Waveshare **ESP32-S3-ePaper-1.54** board.
 
-> **You do not need this board to try PocketScribe.** The backend and
-> dashboard run on their own, and `tools/device_sim.py` speaks the same HTTP
-> contract this firmware does — see the root [README](../../README.md). What
-> to buy, if you do want one: [`docs/HARDWARE.md`](../../docs/HARDWARE.md).
-
-## What it does
+## What it does (PRD §6)
 - **Record** from the **Home** screen with **Button B** (short = Quick Note, long = Meeting) → 16 kHz mono WAV on microSD, works offline. Recordings can only be started from Home. A **long B asks for consent first** — see below. **Button A pauses and resumes**; however many times you pause, it stays one file and one entry.
 - **Navigate** with **Button A** → opens the Menu; A steps the highlight, B opens the highlighted item, a long B always returns to Home.
 - **Recordings** is a Menu entry listing everything on the card, newest first, with date, duration and sync state; **B** plays one back through the speaker.

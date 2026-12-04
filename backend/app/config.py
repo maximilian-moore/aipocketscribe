@@ -31,9 +31,8 @@ class Settings(BaseSettings):
 
     # --- engines --------------------------------------------------------------
     # Default is "mock" so the whole stack runs end-to-end with NO API keys.
-    # transcribe_engine: "mock" | "local" — "local" runs faster-whisper on this
-    # machine's CPU (docs/LOCAL_WHISPER.md). There is no remote transcription
-    # option, by product decision: audio never leaves the machine, full stop.
+    # transcribe_engine: "mock" | "local" | "cloud" — "local" runs faster-whisper
+    # on this machine's CPU (docs/LOCAL_WHISPER.md); "cloud" calls OpenAI.
     # llm_engine: "mock" | "local" | "cortecs" (plus the legacy spelling
     # "cloud", still honoured — see engines/llm.py) — "local" runs a small
     # model on this machine via Ollama (docs/LOCAL_LLM.md).
@@ -47,6 +46,10 @@ class Settings(BaseSettings):
     # which is exactly the point.
     transcribe_engine: str = "mock"
     llm_engine: str = "mock"
+
+    # cloud keys
+    openai_api_key: str = ""
+    openai_transcribe_model: str = "whisper-1"
 
     # Cortecs: the one remote enrichment provider. EU-hosted, zero data
     # retention, and OpenAI-compatible, so it reuses the `openai` client.
@@ -75,10 +78,53 @@ class Settings(BaseSettings):
     whisper_vad: bool = True             # skip silence instead of transcribing it
     whisper_download_root: str = "/models"   # persist the weights between restarts
 
+    # --- live draft transcript -----------------------------------------------
+    # Two tiers, for two different jobs. whisper_model above is the FINAL
+    # transcript and is picked for accuracy; on the deployment target it runs
+    # slower than real time, so it cannot show a speaker their own words while
+    # they are still talking. This model is the draft: it runs server-side over
+    # the chunks uploaded so far, several times faster than real time, and its
+    # output is thrown away and replaced word for word by the final pass.
+    #
+    # The draft is never enriched and never becomes a note or a to-do, so its
+    # errors cost nothing but a moment of a wrong word on screen — which is why
+    # a small model is the right trade here and a large one is not.
+    #
+    # Pinned to a full org/repo id, never a bare size string. That rule is not
+    # stylistic: a bare name resolves through faster-whisper's own hardcoded
+    # table, and docs/SECURITY_FINDINGS.md §1 records that table's
+    # `large-v3-turbo` entry having been taken over by an abandoned-namespace
+    # squat impersonating Dropbox. `Systran/faster-whisper-small` is the
+    # multilingual small model, which this project needs (LANGUAGES=de,en) —
+    # do not swap in a distil-whisper build, those are English only.
+    whisper_draft_model: str = "Systran/faster-whisper-small"
+    # Floor on how often the draft model may actually run, per recording. The
+    # app polls every 3 s; without this the server would re-run
+    # transcription 20 times a minute. Each run decodes only the audio that
+    # arrived since the last one (app/draft.py), so this also bounds how much
+    # work one run does, and with it the CPU the draft tier can take from the
+    # final pass.
+    draft_interval_s: int = 15
+    # OFF by default, and slated for removal — see docs/PROJECT_STATUS.md,
+    # "The live draft transcript is deprecated (2026-09-07)".
+    #
+    # Two reasons, and neither is about RAM. The draft is produced by a
+    # *different, smaller* model than the final transcript, so the words on
+    # screen while someone is still speaking can disagree with the words they
+    # are given once the recording finishes — a wrong answer shown
+    # confidently is worse for the user than no answer at all. And it buys
+    # nothing downstream: the draft is discarded on completion and
+    # pipeline.py re-transcribes the whole file from scratch, so it is
+    # additional work, not a head start on the final pass.
+    #
+    # Off switches the endpoint to always-empty rather than removing it, so
+    # the recording screen keeps working either way.
+    draft_enabled: bool = False
+
     # --- local LLM (Ollama, CPU) ----------------------------------------------
     # gemma4:e4b is the recommended and only supported model — see
     # docs/LOCAL_LLM.md and deploy/pull-model.sh. Measured CPU-only on a
-    # 1-hour meeting fixture (2026-08-23): 6/6 topics, 9/9 decisions, 11/14
+    # 1-hour meeting (eval/, 2026-08-23): 6/6 topics, 9/9 decisions, 11/14
     # to-dos, zero wrong owners, zero fabrications. The alternatives tested
     # were not acceptable: gemma4:e2b invented decisions (promoted "consider
     # X" / "explore Y" into decisions[]) and reversed a to-do's owner;

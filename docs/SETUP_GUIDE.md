@@ -7,7 +7,7 @@ whether it worked.
 **What you need before you start**
 
 - A computer at home running Ubuntu (or Debian) Linux that stays switched on.
-- Its address on your home network, e.g. `192.168.1.50`.
+- Its address on your home network, e.g. `192.168.1.20`.
 - The username and password (or SSH key) for that computer.
 - Roughly 45 minutes. Most of it is waiting for things to download.
 
@@ -46,16 +46,16 @@ Open the Terminal app on your own laptop:
 - **Linux**: press `Ctrl + Alt + T`.
 
 Now connect to your server. Replace `max` with your username on the server and
-`192.168.1.50` with your server's address:
+`192.168.1.20` with your server's address:
 
 ```
-$ ssh you@192.168.1.50
+$ ssh max@192.168.1.20
 ```
 
 The very first time, it asks something like:
 
 ```
-The authenticity of host '192.168.1.50' can't be established.
+The authenticity of host '192.168.1.20' can't be established.
 ED25519 key fingerprint is SHA256:abc123...
 Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
@@ -68,7 +68,7 @@ dots, no stars. That is deliberate. Type it and press Enter.
 You will know it worked because the prompt changes to show your server's name:
 
 ```
-you@homeserver:~$
+max@homeserver:~$
 ```
 
 > **From here on, every command in this guide is typed into this SSH window**,
@@ -116,7 +116,7 @@ $ ls
 You should see, among other things:
 
 ```
-LICENSE  README.md  backend  dashboard  deploy  docs  firmware  tools
+README.md  backend  dashboard  deploy  docs  firmware  hardware  tools
 ```
 
 If instead you see `No such file or directory`, the download did not work —
@@ -150,7 +150,7 @@ $ exit
 You are back on your own laptop. Connect again and return to the folder:
 
 ```
-$ ssh you@192.168.1.50
+$ ssh max@192.168.1.20
 $ cd ~/pocketscribe
 $ ./deploy/install.sh
 ```
@@ -161,7 +161,7 @@ $ ./deploy/install.sh
   Admin email for the first account [admin@localhost]:
 ```
 
-Type the email address you want to log in with, e.g. `you@example.com`, and
+Type the email address you want to log in with, e.g. `max@example.com`, and
 press Enter. It does not send email anywhere — it is just your username.
 
 ```
@@ -180,7 +180,7 @@ manager or a notes app:
 ```
   ------------------------------------------------------------
    Your dashboard login (also saved in backend/.env):
-     email:    you@example.com
+     email:    max@example.com
      password: Xk4mQp8vRn2wLt6y
    Change it after your first sign-in.
   ------------------------------------------------------------
@@ -202,13 +202,13 @@ You are finished when you see:
 ```
 ==> Up.
   Open this in your browser now:
-      http://192.168.1.50:8080
+      http://192.168.1.20:8080
 ```
 
 ### 3e. Open the dashboard
 
 On any device on your home network, open a browser and go to the address it
-printed, e.g. `http://192.168.1.50:8080`.
+printed, e.g. `http://192.168.1.20:8080`.
 
 Sign in with the email and password from step 3c.
 
@@ -218,11 +218,11 @@ characters.
 
 > ### One more wait, the first time
 > The very first start downloads the speech-recognition model — about
-> 3.1 GB. Until it finishes, recordings will sit at "Processing". To watch it:
+> 1.6 GB. Until it finishes, recordings will sit at "Processing". To watch it:
 > ```
 > $ docker compose logs -f backend
 > ```
-> Wait for a line containing `whisper model 'Systran/faster-whisper-large-v3' ready`. Press
+> Wait for a line containing `whisper model 'large-v3-turbo' ready`. Press
 > `Ctrl+C` to stop watching (this stops the *watching*, not the server).
 
 **If you only wanted this on your home network, you are done.** Skip to
@@ -316,12 +316,12 @@ panel, create an **A record**:
 
 This part happens in your router's settings, and every router words it
 differently. Look for **Port forwarding**, **NAT**, or **Virtual server**, and
-create two rules pointing at your server's local address (`192.168.1.50`):
+create two rules pointing at your server's local address (`192.168.1.20`):
 
 | External port | Internal port | Protocol | To |
 |---|---|---|---|
-| 80 | 80 | TCP | 192.168.1.50 |
-| 443 | 443 | TCP | 192.168.1.50 |
+| 80 | 80 | TCP | 192.168.1.20 |
+| 443 | 443 | TCP | 192.168.1.20 |
 
 Port 80 is required — it is how the security certificate is issued, not just
 for redirects.
@@ -382,7 +382,7 @@ $ docker compose up -d
 ```
 
 > **Important side effect:** from now on, signing in at
-> `http://192.168.1.50:8080` will bounce you back to the login screen. That is
+> `http://192.168.1.20:8080` will bounce you back to the login screen. That is
 > the setting working as intended — your browser is refusing to send the login
 > cookie over an unencrypted connection. **Use `https://notes.example.com`
 > from now on**, at home and away.
@@ -413,7 +413,7 @@ Now put it into the device:
 4. Tap **Configure Wi-Fi**, choose your home Wi-Fi, and enter its password.
 5. Fill in the two extra boxes:
    - **Backend URL**: `https://notes.example.com`
-     (or `http://192.168.1.50:8080` if you skipped step 4)
+     (or `http://192.168.1.20:8080` if you skipped step 4)
    - **Pairing token**: paste what you copied
 6. Tap **Save**. The device restarts and joins your Wi-Fi.
 
@@ -438,7 +438,7 @@ Go to the very bottom of the file and add this line, replacing `max` with your
 username:
 
 ```
-30 3 * * * /home/you/pocketscribe/deploy/backup.sh >> /home/you/backup.log 2>&1
+30 3 * * * /home/max/pocketscribe/deploy/backup.sh >> /home/max/backup.log 2>&1
 ```
 
 Save with `Ctrl+O`, Enter, then `Ctrl+X`.
@@ -452,7 +452,7 @@ Test it right now rather than trusting it:
 $ ~/pocketscribe/deploy/backup.sh
 ```
 
-It should end with a line like `Done: 2.4M  /home/you/pocketscribe/backups/...`.
+It should end with a line like `Done: 2.4M  /home/max/pocketscribe/backups/...`.
 
 > **Backups on the same machine only protect you from mistakes, not from the
 > machine dying.** If you have a NAS or a USB drive mounted, put the path at
@@ -499,7 +499,7 @@ You can always reset it from the server:
 
 ```
 $ cd ~/pocketscribe
-$ docker compose exec backend python -m app.manage reset-password you@example.com
+$ docker compose exec backend python -m app.manage reset-password max@example.com
 ```
 
 It asks for a new password twice. Nothing appears as you type — that is normal.

@@ -112,7 +112,7 @@ Here you type `echo hello`, press Enter, and `hello` is what the computer
 printed back.
 
 `<LIKE THIS>` means "replace this with something only you know", **including the
-angle brackets**. `<YOUR-IP>` becomes `192.168.1.50`, not `<192.168.1.50>`.
+angle brackets**. `<YOUR-IP>` becomes `192.168.1.20`, not `<192.168.1.20>`.
 
 **Opening a terminal:**
 
@@ -144,15 +144,15 @@ angle brackets**. `<YOUR-IP>` becomes `192.168.1.50`, not `<192.168.1.50>`.
 
 ```bash
 $ git clone https://github.com/maximilian-moore/aipocketscribe.git
-$ cd aipocketscribe
+$ cd AI-Scribe
 ```
 
 > **You should see** the second command change your prompt so it ends in
-> `aipocketscribe`. Check with:
+> `AI-Scribe`. Check with:
 >
 > ```bash
 > $ ls
-> LICENSE  README.md  backend  dashboard  deploy  docs  firmware  tools
+> README.md  backend  dashboard  deploy  docs  firmware  hardware  tools
 > ```
 >
 > (On Windows PowerShell, `ls` prints a table instead of one line — that is the
@@ -161,8 +161,8 @@ $ cd aipocketscribe
 > **Remark — where this folder ends up.** `git clone` creates the folder
 > *inside whatever folder your terminal was already in*, usually your home
 > folder (`C:\Users\<you>` or `/home/<you>`). **Every command in the rest of
-> this guide assumes your terminal is inside the `aipocketscribe` folder.** If you
-> close the terminal and open a new one, run `cd aipocketscribe` again first.
+> this guide assumes your terminal is inside the `AI-Scribe` folder.** If you
+> close the terminal and open a new one, run `cd AI-Scribe` again first.
 
 ---
 
@@ -394,7 +394,7 @@ Bigger models are more accurate and slower. "Speed" below is **× real time** �
 > **Remark — always write the full `org/model` name.** Short names like
 > `large-v3-turbo` are resolved by a lookup table inside the transcription
 > library, and one of those entries was found pointing at an abandoned,
-> re-claimed account (the full story is in
+> hijacked account (details in
 > [`LOCAL_WHISPER.md`](./LOCAL_WHISPER.md)). Writing
 > `Systran/faster-whisper-...` in full skips that table entirely.
 
@@ -473,7 +473,7 @@ on your home network.
 
 ```mermaid
 flowchart LR
-    B["📟 Device<br/>on your Wi-Fi"] -->|"http://192.168.1.50:8080 ✅"| C["💻 Your computer"]
+    B["📟 Device<br/>on your Wi-Fi"] -->|"http://192.168.1.20:8080 ✅"| C["💻 Your computer"]
     B -.->|"http://localhost:8080 ❌<br/>(means the device itself)"| X["nothing"]
 ```
 
@@ -483,7 +483,7 @@ flowchart LR
 - **macOS** — `ipconfig getifaddr en0` (try `en1` if that is blank).
 - **Linux** — `hostname -I` and take the first number.
 
-It looks like `192.168.1.50` or `10.0.0.42`.
+It looks like `192.168.1.20` or `10.0.0.42`.
 
 > **Remark — this address can change.** Home routers hand out addresses on a
 > lease. If your device suddenly cannot sync weeks later, check this first. The
@@ -803,7 +803,7 @@ sequenceDiagram
 
    | Field | What to type | Example |
    |---|---|---|
-   | **Backend URL** | `http://` + your computer's address + `:8080` | `http://192.168.1.50:8080` |
+   | **Backend URL** | `http://` + your computer's address + `:8080` | `http://192.168.1.20:8080` |
    | **Pairing token** | The long token from [§4.1](#41-create-a-pairing-token) | `kJ8s...9fQ` |
 
 5. Tap **Save**.
@@ -814,8 +814,8 @@ sequenceDiagram
 > - include **`:8080`**,
 > - have **no trailing slash**.
 >
-> `http://192.168.1.50:8080` ✅ &nbsp;&nbsp; `192.168.1.50` ❌ &nbsp;&nbsp;
-> `http://localhost:8080` ❌ &nbsp;&nbsp; `http://192.168.1.50:8080/` ❌
+> `http://192.168.1.20:8080` ✅ &nbsp;&nbsp; `192.168.1.20` ❌ &nbsp;&nbsp;
+> `http://localhost:8080` ❌ &nbsp;&nbsp; `http://192.168.1.20:8080/` ❌
 
 > **Remark — your phone will complain about "no internet".** While you are
 > joined to `PocketScribe-Setup`, that network genuinely has no internet
@@ -948,7 +948,7 @@ Recordings → Config`, then it wraps around.
 
 ### On your computer
 
-All of these are run from inside the `aipocketscribe` folder.
+All of these are run from inside the `AI-Scribe` folder.
 
 | I want to… | Command |
 |---|---|

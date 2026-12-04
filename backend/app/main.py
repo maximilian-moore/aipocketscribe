@@ -2,8 +2,7 @@
 AI PocketScribe backend — API + dashboard host.
 
 Runs end-to-end with NO API keys (engines default to "mock"); set
-TRANSCRIBE_ENGINE=local for on-server Whisper. There is no remote
-transcription option — audio never leaves the machine.
+TRANSCRIBE_ENGINE=local for on-server Whisper, or "cloud" for OpenAI/Claude.
 
 Every route below belongs to exactly one account. Device routes get theirs
 from the pairing token, dashboard routes from the session cookie, and no query
@@ -15,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import secrets
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,8 +29,8 @@ from sqlmodel import select
 
 from .config import settings
 from .db import init_db, session_scope
-from .models import Device, Recording, Note, Todo, Mode, SyncStatus, User, now
-from . import storage, auth, users
+from .models import ApiKey, Device, Recording, Note, Todo, Mode, SyncStatus, User, now
+from . import storage, auth, users, draft
 from .engines import transcribe as stt
 from .engines import llm
 from .engines import enrich
@@ -52,7 +52,7 @@ if settings.transcribe_engine == "mock":
     log.warning(
         "TRANSCRIBE_ENGINE=mock is not doing real speech-to-text — every note will "
         "carry the same canned transcript regardless of what was recorded. Set "
-        "TRANSCRIBE_ENGINE=local (see docs/LOCAL_WHISPER.md) to transcribe "
+        "TRANSCRIBE_ENGINE=local (see docs/LOCAL_WHISPER.md) or =cloud to transcribe "
         "actual audio."
     )
 
@@ -81,6 +81,7 @@ def health() -> dict:
         "transcribe_engine": settings.transcribe_engine,
         "llm_engine": settings.llm_engine,
         "cloud_ready": {
+            "transcribe": bool(settings.openai_api_key),
             "llm": llm.remote_available(),
         },
         "local_whisper_model": (
@@ -134,11 +135,18 @@ async def ingest(
         return {"received": True, "recording_uid": recording_uid, "seq": seq, "final": False}
 
     audio = storage.assemble(owner_id, recording_uid, ext=audio_ext)
+    # The phone uploads headerless PCM. Nothing downstream can read
+    # that: the transcription engines decode through ffmpeg or hand the file to
+    # a hosted API, and /api/audio serves it as audio/wav. The header goes on
+    # here, at the first moment the total length is known.
+    audio = stt.wrap_pcm_as_wav(audio)
     if mock_transcript:  # lets the simulator inject known text for mock STT
         audio.with_suffix(audio.suffix + ".mock.txt").write_text(mock_transcript, encoding="utf-8")
 
     try:
-        started = datetime.fromisoformat(started_at) if started_at else now()
+        # sqlmodel>=0.0.50 rejects a naive started_at against the aware
+        # values now() writes. A device clock with no offset is UTC.
+        started = _aware(datetime.fromisoformat(started_at)) if started_at else now()
     except ValueError:
         started = now()
 
@@ -182,9 +190,11 @@ def _recording_by_uid(s, user_id: int, uid: str) -> Recording | None:
 
 def _aware(dt: datetime | None) -> datetime | None:
     """Normalise to tz-aware UTC so naive+aware values can be compared/sorted."""
-    if dt is not None and dt.tzinfo is None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
-    return dt
+    return dt.astimezone(timezone.utc)
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -312,6 +322,28 @@ def device_upload_progress(uid: str, device: Device = Depends(auth.current_devic
     next_seq, size = storage.chunk_progress(owner_id, uid)
     return {"uid": uid, "next_seq": next_seq, "bytes": size, "complete": False}
 
+
+@app.delete("/device/uploads/{uid}")
+def device_upload_discard(uid: str, device: Device = Depends(auth.current_device)) -> dict:
+    """Drop chunks buffered under `uid`, for an upload that will never finish.
+
+    Written for the app's connection check, which proves `/ingest`
+    works end to end by sending one real chunk to a throwaway uid. Without a
+    way to take that chunk back, running the check would leave a few seconds of
+    audio in `incoming/` on every run, for ever.
+
+    **It refuses once a Recording exists for the uid.** An assembled recording
+    has no chunks left to drop, so a request naming one is either confused or
+    aimed at the wrong uid — and the one thing this must never become is a way
+    to interfere with an upload that is genuinely in flight for a real
+    recording. Chunks are per-account by construction: they live under
+    `incoming/u<user_id>/`, so one account can never reach another's.
+    """
+    owner_id = device.user_id
+    with session_scope() as s:
+        if _recording_by_uid(s, owner_id, uid) is not None:
+            raise HTTPException(status_code=409, detail="that recording is already stored")
+    return {"uid": uid, "discarded": storage.discard_chunks(owner_id, uid)}
 
 @app.get("/device/notes/{uid}")
 def device_note(uid: str, device: Device = Depends(auth.current_device)) -> dict:
@@ -543,6 +575,68 @@ def api_device_revoke(device_id: int, user: User = Depends(auth.current_user)) -
 
 
 # =============================================================================
+# API KEYS (MCP & AI Agents)
+# =============================================================================
+@app.get("/api/keys")
+def api_keys(user: User = Depends(auth.current_user)) -> list[dict]:
+    with session_scope() as s:
+        keys = s.exec(
+            select(ApiKey).where(ApiKey.user_id == user.id).order_by(ApiKey.created_at.desc())
+        ).all()
+        return [
+            {
+                "id": k.id,
+                "name": k.name,
+                "key_prefix": k.key_prefix,
+                "revoked": k.revoked,
+                "last_used_at": _iso(k.last_used_at),
+                "created_at": _iso(k.created_at),
+            }
+            for k in keys
+        ]
+
+
+@app.post("/api/keys")
+def api_key_create(
+    payload: dict = Body(default={}), user: User = Depends(auth.current_user)
+) -> dict:
+    """Mint an API key for MCP clients / AI agents.
+    The plaintext token comes back exactly once."""
+    with session_scope() as s:
+        owner = s.get(User, user.id)
+        if owner is None:
+            raise HTTPException(status_code=401, detail="login required")
+        name = str(payload.get("name", "AI Agent / MCP")).strip()[:60]
+        key_record, raw_key = users.create_api_key(s, owner, name=name)
+        return {
+            "ok": True,
+            "id": key_record.id,
+            "name": key_record.name,
+            "key_prefix": key_record.key_prefix,
+            "key": raw_key,
+        }
+
+
+@app.delete("/api/keys/{key_id}")
+def api_key_revoke(
+    key_id: int, permanent: bool = False, user: User = Depends(auth.current_user)
+) -> dict:
+    """Revoke or permanently delete an API key."""
+    with session_scope() as s:
+        k = s.get(ApiKey, key_id)
+        if k is None or k.user_id != user.id:
+            raise HTTPException(status_code=404, detail="not found")
+        if permanent or k.revoked:
+            s.delete(k)
+            return {"ok": True, "id": key_id, "deleted": True}
+        k.revoked = True
+        s.add(k)
+        s.flush()
+    return {"ok": True, "id": key_id, "revoked": True}
+
+
+
+# =============================================================================
 # ADMIN — user management
 # =============================================================================
 @app.get("/api/admin/users")
@@ -622,6 +716,10 @@ def admin_delete_user(user_id: int, admin: User = Depends(auth.current_admin)) -
     # Only once the rows are actually gone: a failed commit above must not
     # leave surviving rows pointing at audio that has been deleted.
     storage.delete_user_data(user_id)
+    # The in-memory draft cache holds real speech and is not a database row, so
+    # nothing above touches it. It has to go too — User.id is a plain rowid
+    # alias with no AUTOINCREMENT, so this id will be handed to somebody else.
+    draft.discard_user(user_id)
     return {"ok": True}
 
 
@@ -650,15 +748,16 @@ def api_notes(
         open_counts: dict[int, int] = {}
         todo_text_by_note: dict[int, str] = {}
         for t in s.exec(select(Todo).where(Todo.user_id == user.id)).all():
-            if t.status == "open":
-                open_counts[t.note_id] = open_counts.get(t.note_id, 0) + 1
-            todo_text_by_note[t.note_id] = todo_text_by_note.get(t.note_id, "") + " " + t.text
+            if t.note_id is not None:
+                if t.status == "open":
+                    open_counts[t.note_id] = open_counts.get(t.note_id, 0) + 1
+                todo_text_by_note[t.note_id] = todo_text_by_note.get(t.note_id, "") + " " + t.text
 
         out = []
         for n in notes:
             r = recs.get(n.recording_id)
             note_mode = r.mode.value if r else "quicknote"
-            if mode == "note" and note_mode != "quicknote":
+            if mode in ("note", "quicknote") and note_mode != "quicknote":
                 continue
             if mode == "meeting" and note_mode != "meeting":
                 continue
@@ -993,6 +1092,54 @@ def api_reprocess(
     return {"ok": True, "uid": uid}
 
 
+@app.post("/api/notes")
+def api_note_create(
+    payload: dict = Body(...), user: User = Depends(auth.current_user)
+) -> dict:
+    """Create a new text note directly (e.g. from an AI agent or scratchpad)."""
+    title = str(payload.get("title", "Untitled Note")).strip()[:200]
+    cleaned_text = str(payload.get("cleaned_text") or payload.get("text") or "").strip()
+    category = str(payload.get("category", "note")).strip()[:80]
+    raw_tags = payload.get("tags", "")
+    if isinstance(raw_tags, list):
+        tag_list = [_normalise_tag(t) for t in raw_tags if t][:_MAX_TAGS]
+        tags = ",".join(tag_list)
+    elif isinstance(raw_tags, str) and raw_tags:
+        tag_list = [_normalise_tag(t) for t in raw_tags.split(",") if t.strip()][:_MAX_TAGS]
+        tags = ",".join(tag_list)
+    else:
+        tags = ""
+
+    uid = f"note-{secrets.token_hex(8)}"
+    with session_scope() as s:
+        rec = Recording(
+            user_id=user.id,
+            uid=uid,
+            mode=Mode.quicknote,
+            status=SyncStatus.done,
+            duration_s=0,
+            note_rev=1,
+        )
+        s.add(rec)
+        s.flush()
+
+        n = Note(
+            user_id=user.id,
+            recording_id=rec.id,
+            uid=uid,
+            title=title or "Untitled Note",
+            category=category or "note",
+            cleaned_text=cleaned_text,
+            raw_transcript=cleaned_text,
+            tags=tags,
+            summary=str(payload.get("summary", "")).strip()[:50000],
+            enrich_status="ok",
+        )
+        s.add(n)
+        s.flush()
+        return _note_detail(s, user.id, n)
+
+
 @app.get("/api/recordings")
 def api_recordings(user: User = Depends(auth.current_user)) -> list[dict]:
     """Every uploaded recording and what became of it.
@@ -1026,6 +1173,166 @@ def api_recordings(user: User = Depends(auth.current_user)) -> list[dict]:
         return out
 
 
+def _live_recording(
+    s, user_id: int, uid: str, *, require_known: bool = True
+) -> tuple[Recording | None, Note | None]:
+    """Resolve a uid the phone is asking about.
+
+    Two states are legitimate and only one of them has a database row. While
+    chunks are still arriving there is no Recording at all — the row is created
+    by the request carrying the final chunk — so "does this account have
+    buffered chunks under that uid" is the other half of the lookup.
+
+    Both halves are scoped to the account: the row by (user_id, uid), and the
+    chunk directory because it lives under `incoming/u<user_id>/`. Nothing here
+    ever looks a uid up without the owning account alongside it, so one
+    account's answer can never come from another's recording.
+
+    `require_known=False` returns `(None, None)` for a uid this account has
+    nothing under, instead of raising 404. The draft endpoint wants that: the
+    phone generates the uid itself and starts polling the moment recording
+    begins, but the first 5-second chunk cannot land before 5 seconds have
+    passed — and with *Upload meetings on Wi-Fi only* set and no Wi-Fi, no
+    chunk arrives for the whole meeting. "Nothing yet" is the honest answer
+    there, and it is the same answer for every uid the account has nothing
+    under, so it tells a caller nothing about anyone else's recordings.
+    """
+    rec = _recording_by_uid(s, user_id, uid)
+    if rec is None:
+        if require_known and not storage.has_pending_chunks(user_id, uid):
+            raise HTTPException(status_code=404, detail="no such recording")
+        return None, None
+    if rec.deleted_at is not None:
+        if require_known:
+            raise HTTPException(status_code=404, detail="no such recording")
+        return None, None
+    note = s.exec(
+        select(Note).where(Note.user_id == user_id, Note.recording_id == rec.id)
+    ).first()
+    return rec, note
+
+
+@app.get("/api/recordings/{uid}/draft")
+def api_recording_draft(
+    uid: str,
+    background: BackgroundTasks,
+    user: User = Depends(auth.current_user),
+) -> dict:
+    """Draft transcript of what has been uploaded so far.
+
+    The recording screen calls this every 3 seconds so a speaker can see their
+    own words while still talking. It is a *draft*: a fast model over the chunk
+    prefix, thrown away and replaced word for word once the final pass runs.
+    `final` says which of the two the caller is holding, and the
+    UI is required to render them differently — a draft mistaken for a final is
+    the failure this endpoint has to avoid.
+
+    Cheap by construction: the model runs at most once per DRAFT_INTERVAL_S per
+    recording, decodes only the audio that arrived since its last run, and runs
+    in the background — the request itself only reads a cache. So the first
+    poll of a recording legitimately returns empty text.
+
+    A uid this account has nothing under is empty text too, not a 404. See
+    `_live_recording`: the phone starts polling before its first chunk can
+    possibly have landed, and "nothing yet" is the honest answer.
+    """
+    with session_scope() as s:
+        rec, note = _live_recording(s, user.id, uid, require_known=False)
+        if note is not None:
+            # The real transcript exists. Serve that and drop the draft — there
+            # is no reason left to keep a worse copy of the same words.
+            draft.discard(user.id, uid)
+            return {
+                "uid": uid, "text": note.raw_transcript,
+                "through_s": rec.duration_s if rec else 0,
+                "model": settings.whisper_model, "final": True,
+            }
+
+    if draft.is_due(user.id, uid):
+        # After the response, so a poll never waits on the model.
+        background.add_task(draft.refresh, user.id, uid)
+    text, through_s = draft.current(user.id, uid)
+    return {
+        "uid": uid, "text": text, "through_s": through_s,
+        "model": settings.whisper_draft_model, "final": False,
+    }
+
+
+# note.enrich_status -> the stage the processing screen shows. "too_long" and
+# "no_engine" are both "we are not going to summarise this", differing only in
+# why; the note detail carries the reason, this endpoint only drives a row.
+_ENRICH_STAGE = {
+    enrich.ENRICH_OK: "done",
+    enrich.ENRICH_NO_ENGINE: "unavailable",
+    enrich.ENRICH_TOO_LONG: "unavailable",
+    enrich.ENRICH_FAILED: "failed",
+}
+
+# Recording.status -> the transcript stage. No percent: faster-whisper reports
+# no progress while it runs, and an invented percentage that sticks at 99% is
+# worse than none at all.
+_TRANSCRIPT_STAGE = {
+    SyncStatus.received: "final",
+    SyncStatus.processing: "final",
+    SyncStatus.done: "done",
+    SyncStatus.failed: "failed",
+}
+
+
+@app.get("/api/recordings/{uid}/progress")
+def api_recording_progress(uid: str, user: User = Depends(auth.current_user)) -> dict:
+    """Four-stage progress for one recording.
+
+    Drives the app's "writing it up" screen. Reads counters and row state only
+    — it never starts transcription, never touches a model, and is safe to
+    poll every 3 seconds.
+    """
+    with session_scope() as s:
+        rec, note = _live_recording(s, user.id, uid)
+
+        if rec is None:
+            # Chunks still arriving; no row yet.
+            received, _ = storage.chunk_progress(user.id, uid)
+            return {
+                "uid": uid,
+                "upload": {"received_chunks": received, "total_chunks": None,
+                           "complete": False},
+                "transcript": {"stage": "draft", "percent": None},
+                "enrich": {"stage": "waiting"},
+                "note_id": None,
+            }
+
+        transcript_stage = _TRANSCRIPT_STAGE.get(rec.status, "final")
+        if note is not None:
+            enrich_stage = _ENRICH_STAGE.get(note.enrich_status or "ok", "done")
+        elif rec.status == SyncStatus.failed:
+            # Transcription failed, so enrichment never got a transcript to run
+            # on. Reported as failed rather than left waiting forever.
+            enrich_stage = "failed"
+        elif rec.mode == Mode.meeting and not llm.available():
+            # A meeting is never keyword-extracted (PRD R2), so with no model
+            # configured there will be no summary — say so now instead of
+            # showing a row that waits and then quietly gives up.
+            enrich_stage = "unavailable"
+        else:
+            enrich_stage = "waiting"
+
+        return {
+            "uid": uid,
+            # received_chunks/total_chunks are only meaningful while the upload
+            # is in flight: the parts are deleted once assembled, so after that
+            # the honest answer to "how many chunks" is that we no longer know.
+            "upload": {"received_chunks": None, "total_chunks": None,
+                       "complete": True},
+            "transcript": {
+                "stage": transcript_stage,
+                "percent": 100 if transcript_stage == "done" else None,
+            },
+            "enrich": {"stage": enrich_stage},
+            "note_id": note.id if note is not None else None,
+        }
+
+
 @app.post("/api/reprocess-pending")
 def api_reprocess_pending(
     background: BackgroundTasks, user: User = Depends(auth.current_user)
@@ -1053,13 +1360,13 @@ def api_todos(
 
         out = []
         for t in todos:
-            note = notes.get(t.note_id)
+            note = notes.get(t.note_id) if t.note_id is not None else None
             rec = recs.get(note.recording_id) if note else None
             out.append({
                 "id": t.id, "text": t.text, "owner": t.owner, "status": t.status,
                 "due_date": t.due_date, "due_from_transcript": t.due_from_transcript,
                 "note_id": t.note_id,
-                "note_title": note.title if note else "",
+                "note_title": note.title if note else ("General Tasks" if t.note_id is None else ""),
                 "note_mode": rec.mode.value if rec else "quicknote",
                 # source_quote is omitted: enrichment does not store one, and
                 # the PRD is explicit that this endpoint must not fabricate it.
@@ -1069,6 +1376,47 @@ def api_todos(
             # Ascending by due date, undated items last (PRD §6.3).
             out.sort(key=lambda r: (r["due_date"] is None, r["due_date"] or "", r["id"]))
         return out
+
+
+@app.post("/api/todos")
+def api_todo_create(
+    payload: dict = Body(...), user: User = Depends(auth.current_user)
+) -> dict:
+    """Create a new to-do item. Can be attached to a note or standalone (general task)."""
+    text = payload.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(status_code=400, detail="text must not be blank")
+
+    due_date = payload.get("due_date")
+    if due_date is not None:
+        if not isinstance(due_date, str) or not _DATE_RE.match(due_date):
+            raise HTTPException(status_code=400, detail="due_date must be YYYY-MM-DD or null")
+
+    note_id = payload.get("note_id")
+    with session_scope() as s:
+        if note_id is not None:
+            _own_note(s, user.id, int(note_id))
+
+        t = Todo(
+            user_id=user.id,
+            note_id=int(note_id) if note_id is not None else None,
+            text=text.strip(),
+            owner=payload.get("owner"),
+            due_date=due_date,
+            status="open",
+            due_from_transcript=False,
+        )
+        s.add(t)
+        s.flush()
+        return {
+            "ok": True,
+            "id": t.id,
+            "text": t.text,
+            "owner": t.owner,
+            "status": t.status,
+            "due_date": t.due_date,
+            "note_id": t.note_id,
+        }
 
 
 @app.patch("/api/todos/{todo_id}")
@@ -1091,6 +1439,17 @@ def api_todo_update(
             present = True
             t.status = new_status
 
+        if "text" in payload:
+            # The label is the user's own words to keep or fix — the model's
+            # wording of a spoken action item is a starting point, not a
+            # record. Blank is refused rather than stored: a to-do with no text
+            # is a row nobody can act on and nobody can find again to delete.
+            text = payload["text"]
+            if not isinstance(text, str) or not text.strip():
+                raise HTTPException(status_code=400, detail="text must not be blank")
+            present = True
+            t.text = text.strip()
+
         if "due_date" in payload:
             present = True
             due_date = payload["due_date"]
@@ -1109,9 +1468,21 @@ def api_todo_update(
         s.add(t)
         s.flush()
         return {
-            "ok": True, "id": todo_id, "status": t.status,
+            "ok": True, "id": todo_id, "text": t.text, "status": t.status,
             "due_date": t.due_date, "due_from_transcript": t.due_from_transcript,
         }
+
+
+@app.delete("/api/todos/{todo_id}")
+def api_todo_delete(todo_id: int, user: User = Depends(auth.current_user)) -> dict:
+    """Permanently delete a single to-do item."""
+    with session_scope() as s:
+        t = s.get(Todo, todo_id)
+        if t is None or t.user_id != user.id:
+            raise HTTPException(status_code=404, detail="not found")
+        s.delete(t)
+    return {"ok": True, "id": todo_id}
+
 
 
 @app.get("/api/audio/{uid}")

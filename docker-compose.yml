@@ -32,7 +32,7 @@ services:
       dockerfile: backend/Dockerfile
       args:
         # 1 = bundle faster-whisper for TRANSCRIBE_ENGINE=local. Set to 0 for a
-        # much smaller image if you only ever run TRANSCRIBE_ENGINE=mock.
+        # much smaller image if you transcribe in the cloud.
         WITH_LOCAL_STT: ${WITH_LOCAL_STT:-1}
     image: pocketscribe-backend:local
     env_file: ./backend/.env
@@ -114,11 +114,9 @@ services:
     deploy:
       resources:
         limits:
-          # Sized for a full meeting transcript in one grammar-constrained
-          # call (engines/llm.py), not just the model weights: qwen2.5:3b's
-          # KV cache at a 32k context window measured ~3.2 GB. Same
-          # swap-prevention reasoning as the backend service's own limit above.
-          memory: ${OLLAMA_MEM_LIMIT:-6g}
+          # gemma4:e4b's CPU footprint is ~9.4 GB (docs/PROJECT_STATUS.md).
+          # 8g still swaps; 10g is the smallest limit that holds it.
+          memory: ${OLLAMA_MEM_LIMIT:-10g}
 
 volumes:
   pocketscribe-data:

@@ -1,7 +1,18 @@
 # secrets & local config
 backend/.env
 .env
+.env.*
+!.env.example
+!backend/.env.example
 *.env.local
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials.json
+secrets.json
+secrets.yaml
 
 # python
 __pycache__/
@@ -9,12 +20,14 @@ __pycache__/
 .venv/
 .venv-test/
 venv/
+.pytest_cache/
 
 # data
 /data/
 backend/data/
 *.db
 *.sqlite
+*.sqlite3
 backend/.tmp_*/
 
 # backups — these contain your .env and every transcript
@@ -31,9 +44,23 @@ firmware/pocketscribe/.pio/
 dist/
 node_modules/
 
-# scratch DATA_DIRs a few test scripts build next to themselves
-backend/.tmp_*/
+# local ad-hoc eval runs (tools/run outputs) — the fixtures/rubric are the
+# reusable part; individual result files aren't meant to be checked in
+eval/results/
 
 # Local eval-rig compose overrides: machine-specific (GPU on/off, where the
 # model blobs live, OLLAMA_KEEP_ALIVE for sweeps). Never deployment guidance.
 docker-compose.override.yml
+
+# max-coding-workflow & HQ machine-specific links/working files
+.agents/
+.agents/skills/
+.claude/settings.local.json
+.claude/skills/
+.claude/commands/
+.review/
+/evidence/
+
+# OS clutter
+.DS_Store
+Thumbs.db

@@ -141,6 +141,21 @@ def main():
     check(owner.patch(f"/api/todos/{tid}", json={"due_date": "not-a-date"}).status_code == 400,
           "a malformed due_date is refused")
 
+    # --- editing the label ----------------------------------------------------
+    # The model's wording of a spoken action item is a starting point, not a
+    # record. The phone edits these inline, so the write has to exist.
+    check(owner.patch(f"/api/todos/{tid}", json={"text": "  Send Sarah the report  "}
+                      ).status_code == 200, "the user can rewrite a to-do's text")
+    relabelled = [t for t in owner.get("/api/todos").json() if t["id"] == tid][0]
+    check(relabelled["text"] == "Send Sarah the report",
+          "the new text is stored, trimmed")
+    check(owner.patch(f"/api/todos/{tid}", json={"text": "   "}).status_code == 400,
+          "a blank label is refused: nobody can act on it or find it again")
+    check(owner.patch(f"/api/todos/{tid}", json={"text": 7}).status_code == 400,
+          "a non-string label is refused")
+    check([t for t in owner.get("/api/todos").json() if t["id"] == tid][0]["text"]
+          == "Send Sarah the report", "a refused edit left the old text alone")
+
     # --- provenance + grouping ------------------------------------------------
     check(all(t["note_id"] == n_id and t["note_title"] for t in owner.get("/api/todos").json()
               if t["id"] == tid), "every to-do names its source note")

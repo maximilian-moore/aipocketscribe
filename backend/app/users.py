@@ -14,7 +14,7 @@ from sqlmodel import Session, select
 
 from .config import settings
 from .db import adopt_orphan_rows, session_scope
-from .models import Device, Note, Recording, Todo, User, now
+from .models import ApiKey, Device, Note, Recording, Todo, User, now
 from . import security, storage
 
 log = logging.getLogger("pocketscribe.users")
@@ -154,6 +154,39 @@ def device_for_token(s: Session, token: str) -> Device | None:
     if device is None or device.revoked:
         return None
     return device
+
+
+# --- API keys (MCP / agent access) -------------------------------------------
+def create_api_key(s: Session, user: User, name: str = "AI Agent") -> tuple[ApiKey, str]:
+    """Mint a scoped API key for an AI assistant. Returns (api_key_row, plaintext_key)."""
+    raw_key = security.new_api_key()
+    api_key = ApiKey(
+        user_id=user.id,
+        name=(name or "AI Agent").strip()[:60],
+        key_hash=security.hash_api_key(raw_key),
+        key_prefix=raw_key[:14],  # e.g., "psk_live_a1b2..."
+    )
+    s.add(api_key)
+    s.flush()
+    log.info("user #%s minted API key %s... (%s)", user.id, api_key.key_prefix, api_key.name)
+    return api_key, raw_key
+
+
+def user_for_api_key(s: Session, key: str) -> User | None:
+    """Resolve an API key to the active user that owns it."""
+    if not key:
+        return None
+    k_hash = security.hash_api_key(key)
+    api_key = s.exec(select(ApiKey).where(ApiKey.key_hash == k_hash)).first()
+    if api_key is None or api_key.revoked:
+        return None
+    user = s.get(User, api_key.user_id)
+    if user is None or not user.is_active:
+        return None
+    api_key.last_used_at = now()
+    s.add(api_key)
+    s.flush()
+    return user
 
 
 # --- first run ---------------------------------------------------------------
