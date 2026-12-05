@@ -23,10 +23,10 @@ Lines that start with `$` are commands **you type**. Do not type the `$` itself.
 
 ```
 $ whoami
-max
+you
 ```
 
-Here you would type `whoami`, press Enter, and `max` is what the computer
+Here you would type `whoami`, press Enter, and `you` is what the computer
 printed back.
 
 When a command needs something only you know, it appears in `ANGLE BRACKETS`,
@@ -45,11 +45,11 @@ Open the Terminal app on your own laptop:
 - **Windows**: press the Start button, type `PowerShell`, press Enter.
 - **Linux**: press `Ctrl + Alt + T`.
 
-Now connect to your server. Replace `max` with your username on the server and
+Now connect to your server. Replace `you` with your username on the server and
 `192.168.1.20` with your server's address:
 
 ```
-$ ssh max@192.168.1.20
+$ ssh you@192.168.1.20
 ```
 
 The very first time, it asks something like:
@@ -68,7 +68,7 @@ dots, no stars. That is deliberate. Type it and press Enter.
 You will know it worked because the prompt changes to show your server's name:
 
 ```
-max@homeserver:~$
+you@homeserver:~$
 ```
 
 > **From here on, every command in this guide is typed into this SSH window**,
@@ -150,7 +150,7 @@ $ exit
 You are back on your own laptop. Connect again and return to the folder:
 
 ```
-$ ssh max@192.168.1.20
+$ ssh you@192.168.1.20
 $ cd ~/pocketscribe
 $ ./deploy/install.sh
 ```
@@ -161,7 +161,7 @@ $ ./deploy/install.sh
   Admin email for the first account [admin@localhost]:
 ```
 
-Type the email address you want to log in with, e.g. `max@example.com`, and
+Type the email address you want to log in with, e.g. `you@example.com`, and
 press Enter. It does not send email anywhere — it is just your username.
 
 ```
@@ -180,7 +180,7 @@ manager or a notes app:
 ```
   ------------------------------------------------------------
    Your dashboard login (also saved in backend/.env):
-     email:    max@example.com
+     email:    you@example.com
      password: Xk4mQp8vRn2wLt6y
    Change it after your first sign-in.
   ------------------------------------------------------------
@@ -434,11 +434,11 @@ $ crontab -e
 
 If it asks which editor, type `1` and press Enter to choose nano.
 
-Go to the very bottom of the file and add this line, replacing `max` with your
+Go to the very bottom of the file and add this line, replacing `you` with your
 username:
 
 ```
-30 3 * * * /home/max/pocketscribe/deploy/backup.sh >> /home/max/backup.log 2>&1
+30 3 * * * /home/you/pocketscribe/deploy/backup.sh >> /home/you/backup.log 2>&1
 ```
 
 Save with `Ctrl+O`, Enter, then `Ctrl+X`.
@@ -452,7 +452,7 @@ Test it right now rather than trusting it:
 $ ~/pocketscribe/deploy/backup.sh
 ```
 
-It should end with a line like `Done: 2.4M  /home/max/pocketscribe/backups/...`.
+It should end with a line like `Done: 2.4M  /home/you/pocketscribe/backups/...`.
 
 > **Backups on the same machine only protect you from mistakes, not from the
 > machine dying.** If you have a NAS or a USB drive mounted, put the path at
@@ -499,7 +499,7 @@ You can always reset it from the server:
 
 ```
 $ cd ~/pocketscribe
-$ docker compose exec backend python -m app.manage reset-password max@example.com
+$ docker compose exec backend python -m app.manage reset-password you@example.com
 ```
 
 It asks for a new password twice. Nothing appears as you type — that is normal.

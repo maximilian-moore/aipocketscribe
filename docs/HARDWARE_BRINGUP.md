@@ -435,7 +435,7 @@ device gets connection-refused. Needs an elevated shell, scoped to the LAN:
 ```powershell
 New-NetFirewallRule -DisplayName "PocketScribe backend 8080" `
   -Direction Inbound -Protocol TCP -LocalPort 8080 `
-  -Action Allow -Profile Private -RemoteAddress 192.168.178.0/24
+  -Action Allow -Profile Private -RemoteAddress 192.168.1.0/24
 ```
 
 If the interface is on the `Public` profile, either add `Public` to `-Profile` or
