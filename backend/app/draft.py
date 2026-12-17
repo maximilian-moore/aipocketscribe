@@ -1,7 +1,7 @@
-"""The live draft transcript's cache and scheduler.
+"""The live draft transcript's cache and scheduler (MA-09).
 
 The phone polls `GET /api/recordings/{uid}/draft` every 3 seconds while it is
-recording. This module sits between that endpoint and the model,
+recording (MA-ADR-06). This module sits between that endpoint and the model,
 and is what makes the feature affordable:
 
 1. **The model decodes only the new audio.** Each run transcribes the stretch
@@ -25,8 +25,8 @@ and is what makes the feature affordable:
    failure keeps the text and tries again.
 
 Everything here is keyed by `(user_id, uid)`. A device-supplied uid is only
-unique within an account (CLAUDE.md, Tenancy), so a cache keyed by uid alone
-would serve one account's speech to another.
+unique within an account, so a cache keyed by uid alone would serve one
+account's speech to another.
 """
 from __future__ import annotations
 
@@ -81,6 +81,7 @@ class _Entry:
 _lock = threading.Lock()
 _cache: dict[tuple[int, str], _Entry] = {}
 _running: set[tuple[int, str]] = set()
+_discarded_while_running: set[tuple[int, str]] = set()
 
 
 def current(user_id: int, uid: str) -> tuple[str, int]:
@@ -148,6 +149,7 @@ def refresh(user_id: int, uid: str) -> None:
     finally:
         with _lock:
             _running.discard(key)
+            _discarded_while_running.discard(key)
 
 
 def _run(user_id: int, uid: str, key: tuple[int, str]) -> None:
@@ -189,6 +191,8 @@ def _run(user_id: int, uid: str, key: tuple[int, str]) -> None:
 
     now = time.monotonic()
     with _lock:
+        if key in _discarded_while_running:
+            return
         entry = _cache.get(key)
         if entry is None or entry.consumed_bytes != consumed:
             # Reset or overtaken while the model ran. Rebuild from what this
@@ -208,12 +212,15 @@ def _run(user_id: int, uid: str, key: tuple[int, str]) -> None:
 def discard(user_id: int, uid: str) -> None:
     """Forget this recording's draft.
 
-    Called once the final transcript exists: the draft is disposable by design,
-    and keeping it only risks it being served after something
+    Called once the final transcript exists: the draft is disposable by design
+    (MA-ADR-05), and keeping it only risks it being served after something
     better exists.
     """
+    key = (user_id, uid)
     with _lock:
-        _cache.pop((user_id, uid), None)
+        _cache.pop(key, None)
+        if key in _running:
+            _discarded_while_running.add(key)
 
 
 def discard_user(user_id: int) -> None:

@@ -16,9 +16,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 from ..config import settings
+from ..db import CATEGORY_CAP
 from . import llm
 
 log = logging.getLogger("pocketscribe.enrich")
@@ -93,7 +95,7 @@ def _reduce_schema(categories: list[str] | None) -> dict:
     }
 
 
-# --- v5 meeting schema (validated in eval/, ported 2026-08-23) ---------------
+# --- v5 meeting schema (validated in August 2026) ---------------------------
 # Differs from _full_schema deliberately, and only for meetings:
 #   * topics[] replaces cleaned_text + summary — a topic-by-topic write-up is
 #     the deliverable; no full cleaned transcript is required.
@@ -253,8 +255,8 @@ def enrich(
     keyword heuristic must NEVER run on a meeting: it emits a to-do for every
     sentence containing an action cue, and in a meeting those same cues mark a
     topic being *closed* — "let's park that", "let's not decide today" — so it
-    manufactures commitments nobody made. Measured on
-    eval/transcript_realistic.md: 25 keyword to-dos against 14 real ones,
+    manufactures commitments nobody made. In a realistic meeting fixture,
+    it produced 25 keyword to-dos against 14 real ones,
     including explicitly-parked items. For an auto-populating to-do list that
     is worse than returning nothing, which is why this path refuses instead.
 
@@ -680,3 +682,185 @@ def _normalise(data: dict, transcript: str, mode: str) -> dict:
         "tags": tags,
         "todos": todos,
     }
+
+
+# --- to-do categories (BL-013) ------------------------------------------------
+# One call per note, not one per to-do. `llm_fn` is the test seam: production
+# leaves it None and this module calls the local model, or returns [] when
+# the engine is mock or the call fails. A timed-out call is abandoned rather
+# than cancelled — shortcut: the HTTP request may outlive the timeout; upgrade
+# if a hung model piles classify threads up.
+_CLASSIFY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "assignments": {
+            "type": "array",
+            "items": {"type": "array", "items": {"type": "string"}},
+        }
+    },
+    "required": ["assignments"],
+}
+
+
+_CLASSIFY_CHUNK_SIZE = 20
+
+
+def _classify_chunk(
+    texts: list[str],
+    note_context: str | None,
+    names: list[str],
+    by_name: dict[str, int],
+    *,
+    timeout_s: float,
+    llm_fn,
+) -> list[list[int]] | None:
+    system = (
+        "You assign to-dos to the user's categories. Respond with a single JSON "
+        "object and nothing else. Key assignments: an array with one inner array "
+        "per to-do, in the same order as the list you are given. Each inner array "
+        f"holds 0 to {CATEGORY_CAP} category names copied exactly from this list: "
+        + ", ".join(names)
+        + ". If none fit, use an empty array. Do not invent names."
+    )
+    lines: list[str] = []
+    if note_context:
+        lines.append("Note context:\n" + note_context[:2000])
+    lines.append("To-dos:")
+    for index, text in enumerate(texts, start=1):
+        lines.append(f"{index}. {text}")
+    user = "\n".join(lines)
+
+    max_tokens = max(400, len(texts) * 32)
+
+    def _call(system: str, user: str) -> str:
+        return llm.complete(
+            system, user, tier="cheap", max_tokens=max_tokens,
+            schema=_CLASSIFY_SCHEMA, providers=llm.note_providers(),
+            timeout_s=timeout_s,
+        )
+
+    fn = llm_fn or _call
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(fn, system, user)
+    try:
+        raw = future.result(timeout=timeout_s)
+    except Exception as e:
+        future.cancel()
+        log.warning("todo classification fell back to unassigned: %s", e)
+        return None
+    finally:
+        # Never wait on a hung model thread: shutdown(wait=True) would block
+        # the caller for up to ollama_timeout_s and defeat timeout_s.
+        pool.shutdown(wait=False, cancel_futures=True)
+    return _parse_assignments(raw, len(texts), by_name)
+
+
+def classify_todos_batch(
+    texts: list[str],
+    note_context: str | None,
+    categories: list[dict],
+    *,
+    timeout_s: float = 10.0,
+    llm_fn=None,
+) -> list[list[int]]:
+    """Map each to-do text to category ids. [] for an item that matches nothing.
+
+    Names the model invents are dropped. Matching is case-insensitive against
+    the names that were actually offered, so "work" still lands on Work.
+    Large batches are split into chunks under one shared `timeout_s` deadline,
+    and the first timeout/error aborts remaining chunks so hung model calls
+    cannot pile up.
+    """
+    import time
+
+    empty = [[] for _ in texts]
+    if not texts:
+        return []
+    by_name: dict[str, int] = {}
+    names: list[str] = []
+    for cat in categories or []:
+        name = str(cat.get("name") or "").strip()
+        cid = cat.get("id")
+        if not name or cid is None:
+            continue
+        by_name[name.casefold()] = int(cid)
+        names.append(name)
+    if not names:
+        return empty
+    if llm_fn is None and (settings.llm_engine == "mock" or not llm.local_available()):
+        return empty
+
+    deadline = time.monotonic() + timeout_s
+    out: list[list[int]] = []
+    for start in range(0, len(texts), _CLASSIFY_CHUNK_SIZE):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        chunk = texts[start:start + _CLASSIFY_CHUNK_SIZE]
+        result = _classify_chunk(
+            chunk, note_context, names, by_name,
+            timeout_s=remaining, llm_fn=llm_fn,
+        )
+        if result is None:
+            break
+        out.extend(result)
+    if len(out) < len(texts):
+        out.extend([] for _ in range(len(texts) - len(out)))
+    return out
+
+
+def classify_todo_categories(
+    text: str,
+    note_context: str | None,
+    categories: list[dict],
+    *,
+    timeout_s: float = 5.0,
+    llm_fn=None,
+) -> list[int]:
+    """Single-item wrapper used when somebody types a to-do by hand."""
+    rows = classify_todos_batch(
+        [text], note_context, categories, timeout_s=timeout_s, llm_fn=llm_fn,
+    )
+    return rows[0] if rows else []
+
+
+def _parse_assignments(raw: str, count: int, by_name: dict[str, int]) -> list[list[int]]:
+    try:
+        data = json.loads(_extract_classify_json(raw))
+    except Exception:
+        return [[] for _ in range(count)]
+    rows = data.get("assignments") if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return [[] for _ in range(count)]
+    out: list[list[int]] = []
+    for index in range(count):
+        item = rows[index] if index < len(rows) else []
+        if isinstance(item, str):
+            item = [item]
+        if not isinstance(item, list):
+            out.append([])
+            continue
+        ids: list[int] = []
+        for name in item:
+            if not isinstance(name, str):
+                continue
+            cid = by_name.get(name.strip().casefold())
+            if cid is None or cid in ids:
+                continue
+            ids.append(cid)
+            if len(ids) == 3:
+                break
+        out.append(ids)
+    return out
+
+
+def _extract_classify_json(text: str) -> str:
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return text[start:end + 1]
+    start = text.find("[")
+    end = text.rfind("]")
+    if start != -1 and end != -1 and end > start:
+        return text[start:end + 1]
+    return "{}"

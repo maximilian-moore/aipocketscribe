@@ -430,7 +430,8 @@ Device-facing URL: `http://<PC-LAN-IP>:8080` — **no trailing slash**.
 
 **Windows Firewall.** The venv's `python.exe` is a different binary path from any
 existing `python.exe` firewall rule, so inbound 8080 is blocked by default and the
-device gets connection-refused. Needs an elevated shell, scoped to the LAN:
+device gets connection-refused. In an elevated shell, replace
+`192.168.1.0/24` with your own LAN subnet:
 
 ```powershell
 New-NetFirewallRule -DisplayName "PocketScribe backend 8080" `

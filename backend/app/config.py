@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     whisper_vad: bool = True             # skip silence instead of transcribing it
     whisper_download_root: str = "/models"   # persist the weights between restarts
 
-    # --- live draft transcript -----------------------------------------------
+    # --- live draft transcript (MA-ADR-05) -----------------------------------
     # Two tiers, for two different jobs. whisper_model above is the FINAL
     # transcript and is picked for accuracy; on the deployment target it runs
     # slower than real time, so it cannot show a speaker their own words while
@@ -99,14 +99,13 @@ class Settings(BaseSettings):
     # do not swap in a distil-whisper build, those are English only.
     whisper_draft_model: str = "Systran/faster-whisper-small"
     # Floor on how often the draft model may actually run, per recording. The
-    # app polls every 3 s; without this the server would re-run
+    # app polls every 3 s (MA-ADR-06); without this the server would re-run
     # transcription 20 times a minute. Each run decodes only the audio that
     # arrived since the last one (app/draft.py), so this also bounds how much
     # work one run does, and with it the CPU the draft tier can take from the
     # final pass.
     draft_interval_s: int = 15
-    # OFF by default, and slated for removal — see docs/PROJECT_STATUS.md,
-    # "The live draft transcript is deprecated (2026-09-07)".
+    # Off by default and slated for removal.
     #
     # Two reasons, and neither is about RAM. The draft is produced by a
     # *different, smaller* model than the final transcript, so the words on
@@ -124,7 +123,7 @@ class Settings(BaseSettings):
     # --- local LLM (Ollama, CPU) ----------------------------------------------
     # gemma4:e4b is the recommended and only supported model — see
     # docs/LOCAL_LLM.md and deploy/pull-model.sh. Measured CPU-only on a
-    # 1-hour meeting (eval/, 2026-08-23): 6/6 topics, 9/9 decisions, 11/14
+    # 1-hour meeting (August 2026): 6/6 topics, 9/9 decisions, 11/14
     # to-dos, zero wrong owners, zero fabrications. The alternatives tested
     # were not acceptable: gemma4:e2b invented decisions (promoted "consider
     # X" / "explore Y" into decisions[]) and reversed a to-do's owner;

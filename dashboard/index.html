@@ -15,6 +15,7 @@
     --ok:#1f9d55; --danger:#dc2626; --danger-tint:#f3c9c9;
     --chip-bg:#f5f1ea; --chip-ink:#5c554b; --dashed:#d9cdbb;
     --header-bg:#fbfaf8; --avatar-bg:#ffe4d6;
+    --sage:#1f9d55; --terracotta:#c2410c; --slate:#58636e; --ochre:#b47b1b; --plum:#7c4d7a;
     --shadow:0 3px 10px rgba(60,48,36,.06); --shadow-lg:0 10px 30px rgba(60,48,36,.14);
     --r-card:18px; --r-pill:999px; --r-input:12px;
   }
@@ -43,7 +44,7 @@
   label.check input{width:auto}
   .hidden{display:none!important}
 
-  .mic-badge{width:22px;height:22px;border-radius:6px;background:var(--ink);display:flex;
+  .mic-badge{width:22px;height:22px;border-radius:6px;background:#FF5A1F;display:flex;
     align-items:center;justify-content:center;flex:none}
   .mic-badge svg{width:13px;height:13px}
 
@@ -100,9 +101,13 @@
   .filter-pill{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);
     border-radius:var(--r-pill);padding:6px 12px;color:var(--muted);cursor:pointer;user-select:none}
   .filter-pill.on{border-color:var(--accent);color:var(--ink);background:var(--tint)}
-  .filter-pill input[type=checkbox]{width:auto;margin:0}
+  .filter-pill input[type=checkbox]{width:auto;margin:0;accent-color:var(--accent)}
+  #fUnread{accent-color:var(--accent)}
+  #fUnread:checked,.filter-pill input[type=checkbox]:checked{accent-color:#FF5A1F}
   .filter-pill select{border:0;background:transparent;padding:0;width:auto;font:inherit;color:inherit}
   .lib-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem}
+  .day-head{font-size:.95rem;letter-spacing:-.01em;margin:1.15rem 0 .5rem}
+  .day-head:first-child{margin-top:.15rem}
 
   /* note cards */
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:15px 17px;
@@ -158,6 +163,19 @@
     color:var(--muted2);background:transparent;cursor:pointer}
   .due-add:hover{color:var(--ink);border-color:var(--accent);opacity:1}
   .heard-label{background:var(--tint);color:var(--tint-ink);border-radius:var(--r-pill);padding:4px 10px;font-size:10.5px}
+  .cat-filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .cat-filters button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);border-radius:var(--r-pill);padding:6px 12px;font-size:12px}
+  .cat-filters button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .cat-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .todo-cat{display:inline-flex;align-items:center;gap:5px;border:0;background:var(--chip-bg);
+    color:var(--chip-ink);border-radius:var(--r-pill);padding:3px 9px;font-size:11px;cursor:pointer}
+  .cat-pop{position:fixed;z-index:35;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;box-shadow:var(--shadow-lg);padding:.6rem .8rem;min-width:180px;
+    max-height:min(260px, calc(100vh - 16px));overflow-y:auto}
+  .cat-row{display:flex;align-items:center;gap:8px;padding:.35rem 0}
+  .cat-swatch{width:14px;height:14px;border-radius:50%;border:2px solid transparent;padding:0}
+  .cat-swatch.on{border-color:var(--ink)}
   .due-input{width:auto;font-size:12px;padding:3px 6px}
 
   /* meeting summary: topics and the two un-enriched states */
@@ -198,10 +216,16 @@
 
   /* detail drawer */
   #overlay{position:fixed;inset:0;background:rgba(20,17,13,.45);display:grid;place-items:end center;z-index:10}
-  #drawer{background:var(--card);width:min(720px,100%);max-height:92vh;overflow:auto;
-    border-radius:20px 20px 0 0;padding:1.3rem 1.3rem 2rem}
+  #drawer{background:var(--card);width:min(720px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;padding:0;border-radius:20px 20px 0 0}
   @media(min-width:720px){#overlay{place-items:center;padding:2rem}#drawer{border-radius:20px}}
-  #drawer h2{margin:.2rem 0;font-size:1.3rem;letter-spacing:-.01em}
+  #drawerHead{display:flex;align-items:flex-start;gap:.6rem;flex:none;padding:1rem 1rem .8rem 1.3rem;border-bottom:1px solid var(--line)}
+  #drawerHead h2{margin:0;flex:1;min-width:0;font-size:1.3rem;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #drawerHead h2.editing,
+  #dTitle.editing { display: block; width: 100%; -webkit-line-clamp: unset; overflow: visible; }
+  #dTitle input { width: 100%; box-sizing: border-box; font: inherit; padding: 4px 8px; }
+  #drawerHead .mode-pill{margin-top:.28rem;flex:none}
+  #closeDrawer{flex:none;box-sizing:border-box;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:1.35rem;line-height:1;display:flex;align-items:center;justify-content:center}
+  #drawerBody{flex:1;min-height:0;overflow-y:auto;padding:1rem 1.3rem 1.6rem}
   .mode-pill{font-size:.72rem;padding:.15rem .55rem;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
   .mode-pill.meeting{color:var(--accent);border-color:var(--accent)}
   .drawer-meta{color:var(--muted);font-size:.85rem;margin-top:.2rem}
@@ -224,6 +248,18 @@
   .edit-form label{display:grid;gap:.25rem;color:var(--muted);font-size:.82rem}
   .note-edited{color:var(--muted);font-size:.8rem;margin-top:.5rem}
 
+  #psConfirmModal{position:fixed;inset:0;z-index:40;background:rgba(20,17,13,.45);
+    display:grid;place-items:center;padding:1rem}
+  #psConfirmModal.hidden{display:none!important}
+  #psConfirmModal .ps-confirm-card{background:var(--card);border:1px solid var(--line);
+    border-radius:var(--r-card);padding:18px 20px;box-shadow:var(--shadow-lg);
+    max-width:420px;width:100%}
+  #psConfirmModal h2{margin:0 0 8px;font-size:16px;letter-spacing:-.015em}
+  #psConfirmModal p{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  #psConfirmModal .ps-confirm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  #psConfirmModal button.ps-confirm-go{background:var(--danger);color:#fff;border:0}
+  #psConfirmModal button.ps-confirm-go.safe{background:var(--accent)}
+
   @media(max-width:720px){
     header{gap:.5rem}
     .search-wrap{order:3;max-width:none;flex-basis:100%}
@@ -238,9 +274,9 @@
 <section id="login" class="hidden">
   <div class="box">
     <div class="mic-badge">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/>
-        <line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#14110D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0"/>
+        <line x1="12" y1="18.5" x2="12" y2="21.5"/>
       </svg>
     </div>
     <h1>AI PocketScribe</h1>
@@ -262,9 +298,9 @@
   <header>
     <div class="brand">
       <span class="mic-badge">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/>
-          <line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#14110D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0"/>
+          <line x1="12" y1="18.5" x2="12" y2="21.5"/>
         </svg>
       </span>
       AI PocketScribe
@@ -301,6 +337,17 @@
   <div id="drawer"></div>
 </div>
 
+<div id="psConfirmModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="psConfirmTitle">
+  <div class="ps-confirm-card">
+    <h2 id="psConfirmTitle"></h2>
+    <p id="psConfirmBody"></p>
+    <div class="ps-confirm-actions">
+      <button type="button" class="ghost" id="psConfirmCancel">Cancel</button>
+      <button type="button" class="ps-confirm-go" id="psConfirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = s => document.querySelector(s);
 const $$ = (s, root=document) => Array.from(root.querySelectorAll(s));
@@ -311,8 +358,16 @@ const api = async (path, opts={}) => {
   if(r.status === 401){ showLogin(); throw new Error('unauthorized'); }
   if(!r.ok){
     let detail = 'HTTP ' + r.status;
-    try{ const j = await r.json(); if(j.detail) detail = j.detail; }catch{}
-    throw new Error(detail);
+    let current = null;
+    try{
+      const j = await r.json();
+      if(typeof j.detail === 'string' && j.detail) detail = j.detail;
+      if(j.current && typeof j.current === 'object') current = j.current;
+    }catch{}
+    const err = new Error(detail);
+    err.status = r.status;
+    err.current = current;
+    throw err;
   }
   const ct = r.headers.get('content-type')||'';
   return ct.includes('json') ? r.json() : r;
@@ -321,8 +376,109 @@ const fmtDate = iso => iso ? new Date(iso).toLocaleString(undefined,{dateStyle:'
 const fmtDay  = iso => iso ? new Date(iso).toLocaleDateString(undefined,{dateStyle:'medium'}) : 'never';
 const fmtShortDay = iso => iso ? new Date(iso).toLocaleDateString(undefined,{day:'2-digit',month:'short'}) : '';
 const fmtDur = s => { s=s|0; const m=Math.floor(s/60), r=s%60; return m ? `${m}m ${String(r).padStart(2,'0')}s` : `${r}s`; };
+const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function parseNoteDate(iso){
+  if(!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function fmtTime(iso){
+  const d = parseNoteDate(iso);
+  if(!d) return '';
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function dayClusterLabel(iso, now){
+  const d = parseNoteDate(iso);
+  if(!d) return 'Undated';
+  const today = now || new Date();
+  const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const startNote = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((startToday - startNote) / 86400000);
+  const rest = WEEKDAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
+  if(diffDays === 0) return 'Today, ' + rest;
+  if(diffDays === 1) return 'Yesterday, ' + rest;
+  return rest;
+}
+function dayKey(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function dayGroups(notes, now){
+  const groups = [];
+  const index = new Map();
+  const undated = [];
+  for(const n of notes){
+    const d = parseNoteDate(n.date);
+    if(!d){ undated.push(n); continue; }
+    const key = dayKey(d);
+    let g = index.get(key);
+    if(!g){
+      g = {label: dayClusterLabel(n.date, now), notes: []};
+      index.set(key, g);
+      groups.push(g);
+    }
+    g.notes.push(n);
+  }
+  if(undated.length) groups.push({label:'Undated', notes: undated});
+  return groups;
+}
+function clusterLibraryNotes(notes, unreadFirst){
+  const now = new Date();
+  if(unreadFirst){
+    const unread = notes.filter(n => n.unread);
+    const read = notes.filter(n => !n.unread);
+    const groups = [];
+    if(unread.length) groups.push({label:'Unread', notes: unread});
+    groups.push(...dayGroups(read, now));
+    return groups;
+  }
+  return dayGroups(notes, now);
+}
 const esc = s => (s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const todayISO = () => new Date().toISOString().slice(0,10);
+
+async function psConfirm({ title, body, confirmLabel, danger }){
+  const modal = $('#psConfirmModal');
+  const ok = $('#psConfirmOk');
+  const cancel = $('#psConfirmCancel');
+  $('#psConfirmTitle').textContent = title || 'Are you sure?';
+  $('#psConfirmBody').textContent = body || '';
+  ok.textContent = confirmLabel || 'Confirm';
+  ok.classList.toggle('safe', danger === false);
+  modal.classList.remove('hidden');
+  let settled = false;
+  return new Promise((resolve)=>{
+    const finish = (value)=>{
+      if(settled) return;
+      settled = true;
+      modal.classList.add('hidden');
+      ok.removeEventListener('click', onOk);
+      cancel.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKey, true);
+      resolve(!!value);
+    };
+    const onOk = ()=> finish(true);
+    const onCancel = ()=> finish(false);
+    const onBackdrop = (e)=>{ if(e.target === modal) finish(false); };
+    const onKey = (e)=>{
+      if(e.key === 'Escape'){
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        finish(false);
+      } else if(e.key === 'Enter' && e.target !== cancel){
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        finish(true);
+      }
+    };
+    ok.addEventListener('click', onOk);
+    cancel.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey, true);
+    ok.focus();
+  });
+}
 
 let me = null;
 let registrationOpen = false;
@@ -475,8 +631,9 @@ function renderLibCards(notes){
     c.innerHTML = '<div class="empty">No notes yet.<br>Record something on the device and press sync.</div>';
     return;
   }
+  const groups = clusterLibraryNotes(notes, lib.unreadFirst);
   c.innerHTML = `
-    ${notes.map(cardHtml).join('')}
+    ${groups.map(g => `<h3 class="day-head">${esc(g.label)}</h3>${g.notes.map(cardHtml).join('')}`).join('')}
     <div style="display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--muted);margin-top:6px">
       <button class="ghost tiny mono" id="markAllRead" type="button">Mark all read</button>
     </div>`;
@@ -499,7 +656,7 @@ function cardHtml(n){
             ${n.unread ? '<span class="dot" aria-label="unread"></span>' : ''}
             <span class="title ${titleCls}">${esc(n.title)||'Untitled'}</span>
           </div>
-          <span class="len mono">${fmtDur(n.duration_seconds)}</span>
+          <span class="len mono">${fmtTime(n.date)}</span>
         </div>
         <div class="snippet">${esc(n.snippet)||'—'}</div>
         <div class="metarow">
@@ -563,8 +720,26 @@ function currentTagsOf(container, noteId){
 /* ================= NOTE DETAIL DRAWER ================= */
 let currentNote = null;
 
-$('#overlay').addEventListener('click', e=>{ if(e.target.id==='overlay') closeDrawer(); });
-function closeDrawer(){ $('#overlay').classList.add('hidden'); $('#drawer').innerHTML=''; currentNote=null; }
+// Set while the edit form is open. Overlay click and Escape ask before
+// throwing away a dirty form; Cancel uses the same question and returns to
+// the read view instead of closing the drawer.
+let editDirtyCheck = null;
+$('#overlay').addEventListener('click', e=>{
+  if(e.target.id!=='overlay') return;
+  closeDrawer();
+});
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape' || !editDirtyCheck || $('#conflictModal')) return;
+  if(!$('#psConfirmModal').classList.contains('hidden')) return;
+  closeDrawer();
+});
+async function closeDrawer(){
+  if(editDirtyCheck && editDirtyCheck() && !await psConfirm({title:'Discard unsaved changes?', body:'Your edits will be lost.', confirmLabel:'Discard', danger:true})) return;
+  editDirtyCheck = null;
+  $('#overlay').classList.add('hidden');
+  $('#drawer').innerHTML='';
+  currentNote=null;
+}
 
 async function openNote(id){
   const n = await api('/api/notes/'+id);
@@ -581,11 +756,7 @@ async function refreshUnreadPillOnly(){
   try{ renderUnreadPill(await api('/api/notes')); }catch{}
 }
 
-const noteHead = n => `
-  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap">
-    <h2><span class="inline-edit" id="dTitle" tabindex="0">${esc(n.title)||'Untitled'}</span></h2>
-    <span class="mode-pill ${n.mode==='meeting'?'meeting':''}">${n.mode==='meeting'?'meeting':'note'}</span>
-  </div>
+const noteMeta = n => `
   <div class="drawer-meta">
     <span class="inline-edit" id="dCategory" tabindex="0">${esc(n.category)||'General'}</span>
     · ${fmtDate(n.date)} ${n.language?('· '+esc(n.language)):''} ${n.duration_s?('· '+fmtDur(n.duration_s)):''}
@@ -644,49 +815,72 @@ function topicsHtml(n){
 }
 
 function showNote(n){
-  const order = n.mode==='meeting' ? ['summary','cleaned','transcript'] : ['cleaned','transcript','summary'];
+  editDirtyCheck = null;
+  const todos = n.todos || [];
+  const order = n.mode==='meeting' ? ['summary','cleaned','transcript','todos'] : ['cleaned','transcript','summary','todos'];
+  const cleaned = {label:'Cleaned', body:`<div class="prose">${esc(n.cleaned_text)||'—'}</div>`};
+  const manageLink = `<a class="manage-link" id="manageTodos" href="#">Manage in To-dos →</a>`;
   const sections = {
-    cleaned:{label:'Cleaned', body:`<div class="prose">${esc(n.cleaned_text)||'—'}</div>`},
-    transcript:{label:'Transcript', body:`<div class="prose">${esc(n.raw_transcript)||'—'}</div>`},
+    transcript:{label:'Transcript', body:`<div class="prose">${esc(n.raw_transcript)||'—'}</div>${restoreBtn('transcript', n.can_restore_original_transcript)}`},
+    todos:{
+      label: todos.length ? 'Action items ' + todos.length : 'Action items',
+      body: (todos.length
+        ? `<ul class="drawer-todos">${todos.map(t=>`<li class="${t.status==='done'?'done':''}">${t.status==='done'?'✓':'○'} ${esc(t.text)}</li>`).join('')}</ul>`
+        : `<div class="prose" style="color:var(--muted)">No action items for this note.</div>`) + manageLink,
+    },
   };
-  if(n.mode==='meeting') sections.summary={label:'Summary', body:topicsHtml(n)};
-  else if(n.summary) sections.summary={label:'Summary', body:`<div class="prose">${esc(n.summary)}</div>`};
+  // Meeting summary sits above the topic cards. A blank summary still leaves
+  // the topics visible; the sentence is what a person came to correct.
+  // v5 meetings leave cleaned_text blank; only a legacy or edited meeting
+  // with real cleaned text gets a Cleaned tab.
+  if(n.mode==='meeting'){
+    sections.summary={label:'Summary', body:`${(n.summary||'').trim()?`<div class="prose">${esc(n.summary)}</div>`:''}${topicsHtml(n)}${restoreBtn('summary', n.can_restore_original_summary)}`};
+    if((n.cleaned_text||'').trim()) sections.cleaned = cleaned;
+  } else {
+    sections.cleaned = cleaned;
+    if(n.summary || n.can_restore_original_summary) sections.summary={label:'Summary', body:`<div class="prose">${esc(n.summary)||'—'}</div>${restoreBtn('summary', n.can_restore_original_summary)}`};
+  }
   const tabKeys = order.filter(k=>sections[k]);
 
-  const todosHtml = n.todos.length
-    ? `<h4 style="margin:1.1rem 0 .4rem">Action items</h4>
-       <ul class="drawer-todos">${n.todos.map(t=>`<li class="${t.status==='done'?'done':''}">${t.status==='done'?'✓':'○'} ${esc(t.text)}</li>`).join('')}</ul>
-       <a class="manage-link" id="manageTodos" href="#">Manage in To-dos →</a>`
-    : '';
   const audioHtml = n.has_audio ? `<audio controls src="/api/audio/${encodeURIComponent(n.uid)}"></audio>` : '';
 
   $('#drawer').innerHTML = `
-    ${noteHead(n)}
+    <div id="drawerHead">
+      <h2><span class="inline-edit" id="dTitle" tabindex="0">${esc(n.title)||'Untitled'}</span></h2>
+      <span class="mode-pill ${n.mode==='meeting'?'meeting':''}">${n.mode==='meeting'?'meeting':'note'}</span>
+      <button type="button" id="closeDrawer" aria-label="Close note">×</button>
+    </div>
+    <div id="drawerBody">
+    ${noteMeta(n)}
     ${audioHtml}
     <div class="dtabs">${tabKeys.map((k,i)=>`<button data-sec="${k}" class="${i===0?'active':''}">${sections[k].label}</button>`).join('')}</div>
     <div id="secBody">${sections[tabKeys[0]].body}</div>
-    ${todosHtml}
     ${n.edited?`<div class="note-edited">Edited by hand ${fmtDate(n.edited_at)}.</div>`:''}
     <div class="drawer-actions">
       <button class="danger" id="deleteNote">Delete</button>
       <span class="spacer"></span>
       <button class="ghost" id="reprocess">Re-run AI</button>
       <button class="ghost" id="editNote">Edit</button>
-      <button id="closeDrawer">Close</button>
+    </div>
     </div>`;
 
+  const paintSection = (key)=>{
+    $('#secBody').innerHTML = sections[key].body;
+    $$('[data-restore]', $('#secBody')).forEach(b=>b.addEventListener('click', ()=>restoreOriginal(n, b.dataset.restore)));
+    const manage = $('#manageTodos');
+    if(manage) manage.addEventListener('click', e=>{ e.preventDefault(); closeDrawer(); switchView('todos'); });
+  };
+  paintSection(tabKeys[0]);
   $('#drawer').querySelectorAll('.dtabs button').forEach(b=>b.addEventListener('click',()=>{
     $('#drawer').querySelectorAll('.dtabs button').forEach(x=>x.classList.remove('active'));
     b.classList.add('active');
-    $('#secBody').innerHTML = sections[b.dataset.sec].body;
+    paintSection(b.dataset.sec);
   }));
   $('#closeDrawer').addEventListener('click',closeDrawer);
   $('#editNote').addEventListener('click',()=>editNote(n));
   $('#deleteNote').addEventListener('click',()=>deleteNote(n));
-  const manage = $('#manageTodos');
-  if(manage) manage.addEventListener('click', e=>{ e.preventDefault(); closeDrawer(); switchView('todos'); });
   $('#reprocess').addEventListener('click',async()=>{
-    if(n.edited && !confirm('Re-running the AI rebuilds this note from the recording and discards your edits. Continue?')) return;
+    if(!await psConfirm({title:'Re-run AI?', body:'Re-running the AI uses your current transcript to rebuild the summary, topics, and note to-dos. Your transcript edits are kept, but any edited summary and note to-dos will be replaced.', confirmLabel:'Re-run AI', danger:true})) return;
     $('#reprocess').textContent='Working…';
     await api('/api/notes/'+n.id+'/reprocess',{method:'POST'});
     setTimeout(async()=>{ closeDrawer(); if(view==='library') refreshLibrary(); }, 800);
@@ -710,8 +904,15 @@ function bindTitleEdit(n){
     if(el.querySelector('input')) return;
     const input = document.createElement('input');
     input.value = n.title; input.placeholder = 'Untitled';
+    input.style.cssText = 'width: 100%; box-sizing: border-box; font: inherit; padding: 4px 8px;';
+    const head = $('#drawerHead h2');
+    el.classList.add('editing');
+    if(head) head.classList.add('editing');
     el.textContent=''; el.appendChild(input); input.focus(); input.select();
+    let committed = false;
     const commit = async () => {
+      if(committed) return;
+      committed = true;
       const v = input.value.trim();
       if(v === n.title){ showNote(n); return; }
       try{ const updated = await api(`/api/notes/${n.id}`,{method:'PATCH',body:JSON.stringify({title:v})});
@@ -722,7 +923,7 @@ function bindTitleEdit(n){
     };
     input.addEventListener('keydown', e=>{
       if(e.key==='Enter'){ e.preventDefault(); commit(); }
-      else if(e.key==='Escape'){ e.preventDefault(); showNote(n); }
+      else if(e.key==='Escape'){ e.preventDefault(); committed = true; showNote(n); }
     });
     input.addEventListener('blur', commit);
   });
@@ -751,44 +952,190 @@ function bindCategoryEdit(n){
   });
 }
 
-/* Edit view: the long text fields only — title/category/tags are inline-editable above. */
+function restoreBtn(target, enabled){
+  if(!enabled) return '';
+  return `<p><button type="button" class="ghost" data-restore="${target}">Restore original</button></p>`;
+}
+
+function editedTextBlock(n){
+  const summaryEl = $('#eSummary');
+  const transcriptEl = $('#eTranscript');
+  const cleanedEl = $('#eCleaned');
+  const fields = [
+    ['Title', n.title || ''],
+    ['Summary', summaryEl ? summaryEl.value : (n.summary || '')],
+    ['Cleaned note', cleanedEl ? cleanedEl.value : (n.cleaned_text || '')],
+    ['Transcript', transcriptEl ? transcriptEl.value : (n.raw_transcript || '')],
+  ];
+  const originals = {
+    Title: n.title || '',
+    Summary: n.summary || '',
+    'Cleaned note': n.cleaned_text || '',
+    Transcript: n.raw_transcript || '',
+  };
+  const changed = fields.filter(([label, value]) => value !== originals[label]);
+  const chosen = changed.length ? changed : fields.filter(([, value]) => (value || '').trim());
+  return chosen.map(([label, value]) => label + '\n' + value).join('\n\n');
+}
+
+function showConflict(opts){
+  const existing = document.getElementById('conflictModal');
+  if(existing) existing.remove();
+  const modal = document.createElement('div');
+  modal.id = 'conflictModal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(20,17,13,.45);display:grid;place-items:center;z-index:30';
+  modal.innerHTML = `
+    <div style="background:#fff;padding:1.2rem;border-radius:16px;max-width:440px;width:calc(100% - 2rem)">
+      <h3>Updated on another device</h3>
+      <p>This note was updated on another device.</p>
+      <div class="drawer-actions">
+        ${opts.restore
+          ? '<button type="button" id="restoreAnyway">Restore anyway</button>'
+          : '<button type="button" id="keepMine">Keep mine (overwrite)</button>'}
+        <button type="button" id="loadLatest">Load latest</button>
+        ${opts.restore ? '' : '<button type="button" id="copyMyText">Copy my text</button>'}
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  const keep = modal.querySelector('#keepMine') || modal.querySelector('#restoreAnyway');
+  if(keep) keep.addEventListener('click', async ()=>{ close(); await opts.onKeep(); });
+  modal.querySelector('#loadLatest').addEventListener('click', ()=>{ close(); opts.onLoad(); });
+  const copy = modal.querySelector('#copyMyText');
+  if(copy) copy.addEventListener('click', async ()=>{
+    const text = opts.copyText ? opts.copyText() : '';
+    try{ await navigator.clipboard.writeText(text); }catch(_){}
+    copy.textContent = 'Copied to clipboard';
+  });
+}
+
+async function restoreOriginal(n, target){
+  if(editDirtyCheck && editDirtyCheck() && !await psConfirm({title:'Discard unsaved changes?', body:'Your edits will be lost.', confirmLabel:'Discard', danger:true})) return;
+  const what = target==='transcript' ? 'transcript' : 'summary';
+  if(!await psConfirm({title:'Restore the original '+what+'?', body:'To-dos are left as they are.', confirmLabel:'Restore original', danger:true})) return;
+  const send = (rev)=> api('/api/notes/'+n.id+'/restore-original', {
+    method:'POST', body: JSON.stringify({target, expected_rev: rev}),
+  });
+  const attempt = async (rev)=>{
+    try{
+      const updated = await send(rev);
+      editDirtyCheck = null;
+      currentNote = updated;
+      showNote(updated);
+      if(view==='library') refreshLibrary();
+    }catch(err){
+      if(err.status===404){ alert('This note was deleted on another device.'); return; }
+      if(err.status===409 && err.current){
+        showConflict({
+          restore: true,
+          onKeep: ()=>attempt(err.current.note_rev),
+          onLoad: ()=>{ editDirtyCheck = null; currentNote = err.current; showNote(err.current); },
+        });
+        return;
+      }
+      alert(err.message);
+    }
+  };
+  await attempt(n.note_rev);
+}
+
+function changedNoteBody(n){
+  const body = {};
+  if($('#eSummary').value !== (n.summary||'')) body.summary = $('#eSummary').value;
+  if($('#eTranscript').value !== (n.raw_transcript||'')) body.raw_transcript = $('#eTranscript').value;
+  const cleaned = $('#eCleaned');
+  if(cleaned && cleaned.value !== (n.cleaned_text||'')) body.cleaned_text = cleaned.value;
+  body.expected_rev = n.note_rev == null ? 0 : n.note_rev;
+  return body;
+}
+
+async function saveNoteEdits(n){
+  const body = changedNoteBody(n);
+  const fields = Object.keys(body).filter(k => k !== 'expected_rev');
+  if(!fields.length){ editDirtyCheck = null; showNote(n); return; }
+  $('#saveNote').textContent = 'Saving…';
+  try{
+    const updated = await api('/api/notes/'+n.id,{method:'PATCH',body:JSON.stringify(body)});
+    editDirtyCheck = null;
+    currentNote = updated;
+    showNote(updated);
+    if(view==='library') refreshLibrary();
+  }catch(err){
+    if(err.status===409 && err.current){
+      $('#saveNote').textContent = 'Save changes';
+      showConflict({
+        copyText: ()=>editedTextBlock(n),
+        onKeep: async ()=>{
+          n.note_rev = err.current.note_rev;
+          await saveNoteEdits(n);
+        },
+        onLoad: ()=>{ editDirtyCheck = null; currentNote = err.current; showNote(err.current); },
+      });
+      return;
+    }
+    if(err.status===404){
+      say('#editMsg', 'This note was deleted on another device.');
+      $('#saveNote').textContent = 'Save changes';
+      return;
+    }
+    say('#editMsg', err.message);
+    $('#saveNote').textContent = 'Save changes';
+  }
+}
+
+/* Edit view: summary and transcript always, plus cleaned text on a quick note.
+   Title, category and tags stay on the read view's inline editors. */
 function editNote(n){
   const area = (id,label,value)=>`<label>${label}<textarea id="${id}">${esc(value)}</textarea></label>`;
+  const dirty = ()=>{
+    const summary = $('#eSummary');
+    const transcript = $('#eTranscript');
+    const cleaned = $('#eCleaned');
+    if(!summary || !transcript) return false;
+    return summary.value !== (n.summary||'')
+      || transcript.value !== (n.raw_transcript||'')
+      || (cleaned && cleaned.value !== (n.cleaned_text||''));
+  };
+  editDirtyCheck = dirty;
   $('#drawer').innerHTML = `
-    ${noteHead(n)}
+    <div id="drawerHead">
+      <h2 id="dTitle">Edit note</h2>
+      <span class="mode-pill ${n.mode==='meeting'?'meeting':''}">${n.mode==='meeting'?'meeting':'note'}</span>
+      <button type="button" id="closeDrawer" aria-label="Close note">×</button>
+    </div>
+    <div id="drawerBody">
     <form class="edit-form" id="noteForm">
-      ${area('eCleaned','Cleaned text',n.cleaned_text)}
-      ${(n.mode==='meeting'||n.summary) ? area('eSummary','Summary',n.summary) : ''}
+      ${area('eSummary','Summary',n.summary)}
+      ${n.mode==='quicknote' ? area('eCleaned','Cleaned text',n.cleaned_text) : ''}
       ${area('eTranscript','Transcript',n.raw_transcript)}
+      ${n.can_restore_original_summary ? '<button type="button" class="ghost" id="restoreSummary">Restore original</button>' : ''}
+      ${n.can_restore_original_transcript ? '<button type="button" class="ghost" id="restoreTranscript">Restore original</button>' : ''}
       <div class="msg" id="editMsg"></div>
       <div class="drawer-actions">
         <button type="button" class="ghost" id="cancelEdit">Cancel</button>
         <button type="submit" id="saveNote">Save changes</button>
       </div>
-    </form>`;
-  // Title/category/tags are for the read view's inline editing (PRD §6.2) —
-  // this mode is deliberately just the long text fields, so those chips
-  // render for context only here and are not wired to click handlers.
-  $('#cancelEdit').addEventListener('click',()=>showNote(n));
-  $('#noteForm').addEventListener('submit',async e=>{
+    </form>
+    </div>`;
+  $('#closeDrawer').addEventListener('click', closeDrawer);
+  // Title, category and tags stay on the read view. Edit mode is the long fields.
+  $('#cancelEdit').addEventListener('click', async ()=>{
+    if(dirty() && !await psConfirm({title:'Discard unsaved changes?', body:'Your edits will be lost.', confirmLabel:'Discard', danger:true})) return;
+    editDirtyCheck = null;
+    showNote(n);
+  });
+  const restoreSummary = $('#restoreSummary');
+  const restoreTranscript = $('#restoreTranscript');
+  if(restoreSummary) restoreSummary.addEventListener('click', ()=>restoreOriginal(n, 'summary'));
+  if(restoreTranscript) restoreTranscript.addEventListener('click', ()=>restoreOriginal(n, 'transcript'));
+  $('#noteForm').addEventListener('submit', async e=>{
     e.preventDefault();
-    const body = { cleaned_text: $('#eCleaned').value, raw_transcript: $('#eTranscript').value };
-    if($('#eSummary')) body.summary = $('#eSummary').value;
-    $('#saveNote').textContent = 'Saving…';
-    try{
-      const updated = await api('/api/notes/'+n.id,{method:'PATCH',body:JSON.stringify(body)});
-      currentNote = updated;
-      showNote(updated);
-      if(view==='library') refreshLibrary();
-    }catch(err){
-      say('#editMsg', err.message);
-      $('#saveNote').textContent = 'Save changes';
-    }
+    await saveNoteEdits(n);
   });
 }
 
 async function deleteNote(n){
-  if(!confirm(`Delete “${n.title||'Untitled'}”? Its to-dos and the original recording go too. This cannot be undone.`)) return;
+  if(!await psConfirm({title:'Delete this note?', body:`Delete “${n.title||'Untitled'}”? Its to-dos and the original recording go too. This cannot be undone.`, confirmLabel:'Delete', danger:true})) return;
   try{
     await api('/api/notes/'+n.id,{method:'DELETE'});
     closeDrawer();
@@ -804,28 +1151,100 @@ function say(sel, text, ok=false){
 
 /* ================= TO-DOS ================= */
 let todoGroup = 'source';
+let addingTodo = false;
+let pendingTodo = null;
+let pendingTodoSeq = 0;
 
+function updateQuickTodoSubmit(){
+  const btn = $('#quickTodoSubmit');
+  const input = $('#quickTodoText');
+  if(!btn || !input) return;
+  const empty = input.value.trim() === '';
+  const disabled = empty || addingTodo;
+  btn.disabled = disabled;
+  btn.style.textAlign = 'center';
+  btn.style.justifyContent = 'center';
+  btn.style.fontWeight = '600';
+  if(addingTodo){
+    btn.textContent = 'Adding…';
+    btn.style.background = '#F0EBE3';
+    btn.style.color = '#A1968A';
+  }else if(disabled){
+    btn.textContent = 'Add Task';
+    btn.style.background = '#F0EBE3';
+    btn.style.color = '#A1968A';
+  }else{
+    btn.textContent = 'Add Task';
+    btn.style.background = '#FF5A1F';
+    btn.style.color = '#14110D';
+  }
+}
+
+function clearQuickTodoError(){
+  const el = $('#quickTodoError');
+  if(!el) return;
+  el.hidden = true;
+  el.textContent = '';
+}
+
+function showQuickTodoError(message){
+  const el = $('#quickTodoError');
+  if(!el) return;
+  el.hidden = false;
+  el.textContent = message || 'Could not add task';
+}
+let todoCategoryFilter = 'all';
+let todoCategories = [];
+const CAT_COLOR = {sage:'#1F9D55', terracotta:'#C2410C', slate:'#58636E', ochre:'#B47B1B', plum:'#7C4D7A'};
+function catColor(key){ return CAT_COLOR[key] || '#5C554B'; }
+
+function dismissCatPopForRefresh(){
+  if(!_closeCatPop) return;
+  _closingCatPopForRefresh = true;
+  try { _closeCatPop(); }
+  finally { _closingCatPopForRefresh = false; }
+}
 async function refreshTodos(){
+  // A portal on document.body would survive the list being replaced.
+  dismissCatPopForRefresh();
+  try {
+    todoCategories = await api('/api/todo-categories');
+  } catch(_) {
+    // Keep previously loaded categories so a category fetch error never breaks To-dos.
+  }
+  if(typeof todoCategoryFilter === 'number' && !todoCategories.some(c => c.id === todoCategoryFilter)){
+    todoCategoryFilter = 'all';
+  }
   const status = todoGroup==='done' ? 'done' : 'open';
   const params = new URLSearchParams({status, group: todoGroup==='due' ? 'due' : 'source'});
+  if(todoCategoryFilter === 'unassigned') params.set('category_id', 'unassigned');
+  else if(todoCategoryFilter !== 'all') params.set('category_id', String(todoCategoryFilter));
   const todos = await api('/api/todos?' + params.toString());
   const openCount = todoGroup==='done' ? (await api('/api/todos?status=open')).length : todos.length;
   const doneCount = todoGroup==='done' ? todos.length : (await api('/api/todos?status=done')).length;
 
   const v = $('#todosView');
   v.innerHTML = `
-    <div class="todo-toolbar">
-      <div class="seg" id="todoSeg">
-        <button data-g="source">By source</button>
-        <button data-g="due">By due date</button>
-        <button data-g="done">Done</button>
+    <div class="todo-toolbar" style="align-items:flex-start">
+      <div>
+        <div class="seg" id="todoSeg">
+          <button data-g="source">By source</button>
+          <button data-g="due">By due date</button>
+          <button data-g="done">Done</button>
+        </div>
+        <div class="cat-filters" id="todoCatFilters">
+          <button type="button" data-cat="all" class="${todoCategoryFilter==='all'?'on':''}">All</button>
+          ${todoCategories.map(c => `<button type="button" data-cat="${c.id}" class="${todoCategoryFilter===c.id?'on':''}"><span class="cat-dot" style="background:${catColor(c.color_key)}"></span>${esc(c.name)}</button>`).join('')}
+          <button type="button" data-cat="unassigned" class="${todoCategoryFilter==='unassigned'?'on':''}">Unassigned</button>
+        </div>
       </div>
       <span class="todo-meta mono">${openCount} open · ${doneCount} done · count syncs to the device</span>
     </div>
     <form id="quickAddTodoForm" style="display:flex;gap:.5rem;margin:.8rem 0;flex-wrap:wrap">
       <input type="text" id="quickTodoText" placeholder="+ Add a task directly (e.g. Review PR, Call client...)" required style="flex:1;min-width:220px">
       <input type="date" id="quickTodoDue" style="width:150px">
-      <button type="submit" class="ghost tiny" style="padding:.5rem 1rem">Add Task</button>
+      <button type="submit" id="quickTodoSubmit" class="ghost tiny" disabled style="padding:.5rem 1rem;text-align:center;justify-content:center;font-weight:600;background:#F0EBE3;color:#A1968A">Add Task</button>
+      <p id="quickTodoError" class="msg err" hidden style="flex-basis:100%;margin:0"></p>
     </form>
     <div id="todoGroups"></div>
   `;
@@ -833,24 +1252,94 @@ async function refreshTodos(){
     b.classList.toggle('active', b.dataset.g===todoGroup);
     b.addEventListener('click', ()=>{ todoGroup=b.dataset.g; refreshTodos(); });
   });
+  $$('#todoCatFilters button').forEach(b=> b.addEventListener('click', ()=>{
+    const raw = b.dataset.cat;
+    todoCategoryFilter = raw==='all' || raw==='unassigned' ? raw : Number(raw);
+    refreshTodos();
+  }));
+
+  $('#quickTodoText').addEventListener('input', ()=>{
+    clearQuickTodoError();
+    updateQuickTodoSubmit();
+  });
+  updateQuickTodoSubmit();
 
   $('#quickAddTodoForm').addEventListener('submit', async (e)=>{
     e.preventDefault();
+    if(addingTodo) return;
     const text = $('#quickTodoText').value.trim();
     if(!text) return;
     const due_date = $('#quickTodoDue').value || null;
+    const previousGroup = todoGroup;
+    addingTodo = true;
+    clearQuickTodoError();
+    $('#quickTodoText').value = '';
+    $('#quickTodoDue').value = '';
+    updateQuickTodoSubmit();
+    pendingTodo = {
+      id: 'pending-' + (++pendingTodoSeq),
+      text,
+      due_date,
+      status: 'open',
+      note_id: null,
+      note_title: '',
+      categories: [],
+      pending: true,
+    };
+    if(todoGroup === 'done'){
+      todoGroup = 'due';
+      $$('#todoSeg button').forEach(b=> b.classList.toggle('active', b.dataset.g===todoGroup));
+      renderTodoGroups([pendingTodo]);
+    }else{
+      renderTodoGroups([...todos, pendingTodo]);
+    }
     try {
       await api('/api/todos', {method:'POST', body:JSON.stringify({text, due_date})});
-      refreshTodos();
-    } catch(err){ alert(err.message); }
+      pendingTodo = null;
+      try { await refreshTodos(); }
+      catch(_){
+        const node = document.querySelector('[data-pending-todo]');
+        if(node) node.remove();
+      }
+    } catch(err){
+      pendingTodo = null;
+      if(previousGroup === 'done'){
+        todoGroup = previousGroup;
+        $$('#todoSeg button').forEach(b=> b.classList.toggle('active', b.dataset.g===todoGroup));
+      }
+      renderTodoGroups(todos);
+      const input = $('#quickTodoText');
+      if(input && input.value.trim() === '') input.value = text;
+      showQuickTodoError(err && err.message);
+    } finally {
+      addingTodo = false;
+      updateQuickTodoSubmit();
+    }
   });
 
-  renderTodoGroups(todos);
+  const shown = (pendingTodo && todoGroup !== 'done') ? [...todos, pendingTodo] : todos;
+  renderTodoGroups(shown);
 }
 
 function renderTodoGroups(todos){
+  // A picker opened while a refresh was already in flight is wired to the old
+  // row. Drop it before the list is painted, including the quick-add error path.
+  dismissCatPopForRefresh();
   const c = $('#todoGroups');
   if(!todos.length){
+    if(todoCategoryFilter !== 'all'){
+      const cat = todoCategoryFilter === 'unassigned'
+        ? null
+        : todoCategories.find(x => x.id === todoCategoryFilter);
+      const label = todoCategoryFilter === 'unassigned'
+        ? 'Unassigned'
+        : (cat ? cat.name : 'this category');
+      const statusLabel = todoGroup === 'done' ? 'done' : 'open';
+      c.innerHTML = `<div class="empty">No ${statusLabel} to-dos in ${esc(label)}. <button type="button" class="ghost tiny" id="resetCatFilter" style="margin-left:.5rem">Show all categories</button></div>`;
+      const btn = $('#resetCatFilter', c);
+      if(btn) btn.addEventListener('click', ()=>{ todoCategoryFilter = 'all'; refreshTodos(); });
+      return;
+    }
     c.innerHTML = `<div class="empty">${todoGroup==='done' ? 'Nothing checked off yet.' : 'No to-dos extracted yet.'}</div>`;
     return;
   }
@@ -866,7 +1355,7 @@ function renderTodoGroups(todos){
       if(!seen.has(groupKey)){
         seen.set(groupKey, {
           note_id: t.note_id,
-          note_title: t.note_id ? t.note_title : 'General Tasks',
+          note_title: t.note_id ? t.note_title : 'Manually added tasks',
           note_mode: t.note_mode || 'quicknote',
           rows: []
         });
@@ -894,30 +1383,150 @@ function renderTodoGroups(todos){
 
   $$('[data-del-todo]', c).forEach(b=> b.addEventListener('click', async (e)=>{
     e.stopPropagation();
-    if(!confirm('Delete this to-do?')) return;
+    if(!await psConfirm({title:'Delete this to-do?', body:'This cannot be undone.', confirmLabel:'Delete', danger:true})) return;
     await api('/api/todos/'+b.dataset.delTodo, {method:'DELETE'});
     refreshTodos();
   }));
 
   $$('.due-pill, .due-add', c).forEach(el=> el.addEventListener('click', ()=> openDueEditor(el)));
+  bindCategoryPickers(c);
+}
+
+let _closeCatPop = null;
+let _catPopAnchor = null;
+let _catPopDirty = false;
+let _closingCatPopForRefresh = false;
+function bindCategoryPickers(root){
+  $$('[data-pick-cats]', root).forEach(btn=> btn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    const wasSame = _closeCatPop && _catPopAnchor === btn;
+    let carriedDirty = false;
+    if(_closeCatPop){
+      if(wasSame){ _closeCatPop(); return; }
+      carriedDirty = _catPopDirty;
+      const prev = _closingCatPopForRefresh;
+      _closingCatPopForRefresh = true;
+      try{ _closeCatPop(); }finally{ _closingCatPopForRefresh = prev; }
+    }
+    const todoId = btn.dataset.pickCats;
+    const side = btn.parentElement;
+    const current = new Set((btn.dataset.ids||'').split(',').filter(Boolean));
+    let dirty = carriedDirty;
+    _catPopDirty = dirty;
+    _catPopAnchor = btn;
+    const pop = document.createElement('div');
+    pop.className = 'cat-pop';
+    pop.innerHTML = todoCategories.map(c => `
+      <label class="check"><input type="checkbox" value="${c.id}" ${current.has(String(c.id))?'checked':''}>
+        <span class="cat-dot" style="background:${catColor(c.color_key)}"></span> ${esc(c.name)}
+      </label>`).join('') || '<p class="hint">No categories yet.</p>';
+    pop.addEventListener('click', ev => ev.stopPropagation());
+    document.body.appendChild(pop);
+    const rect = btn.getBoundingClientRect();
+    const popW = pop.offsetWidth;
+    const popH = pop.offsetHeight;
+    const left = Math.max(8, Math.min(rect.right - popW, window.innerWidth - popW - 8));
+    const below = rect.bottom + 6;
+    let top = below;
+    if(below + popH > window.innerHeight - 8){
+      if(rect.top - 8 > window.innerHeight - rect.bottom - 8){
+        top = Math.max(8, rect.top - popH - 6);
+      }else{
+        top = Math.max(8, window.innerHeight - popH - 8);
+      }
+    }
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+
+    let alive = true;
+    const close = ()=>{
+      if(!alive) return;
+      alive = false;
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll, true);
+      pop.remove();
+      if(_closeCatPop === close){
+        _closeCatPop = null;
+        _catPopAnchor = null;
+        _catPopDirty = false;
+      }
+      if(dirty && !_closingCatPopForRefresh) refreshTodos();
+    };
+    const onDocClick = (ev)=>{ if(!pop.contains(ev.target)) close(); };
+    const onKey = (ev)=>{ if(ev.key === 'Escape') close(); };
+    const onResize = ()=> close();
+    const onScroll = (ev)=>{
+      const t = ev.target;
+      if(t && (t === pop || pop.contains(t))) return;
+      close();
+    };
+    _closeCatPop = close;
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, true);
+    setTimeout(()=>{
+      if(!alive) return;
+      document.addEventListener('click', onDocClick);
+      document.addEventListener('keydown', onKey);
+    }, 0);
+
+    pop.querySelectorAll('input').forEach(input=> input.addEventListener('change', async ()=>{
+      const ids = [...pop.querySelectorAll('input:checked')].map(i => Number(i.value));
+      try{
+        const saved = await api('/api/todos/'+todoId, {method:'PATCH', body: JSON.stringify({category_ids: ids})});
+        dirty = true;
+        _catPopDirty = true;
+        if(!alive || side.isConnected === false){
+          refreshTodos();
+          return;
+        }
+        // Update chips in place so multi-selecting 2-3 categories keeps the popover open.
+        const savedIds = (saved.categories||[]).map(c => c.id).join(',');
+        side.querySelectorAll('.todo-cat, .tag-add').forEach(el => el.remove());
+        const insertBefore = side.querySelector('.heard-label') || side.querySelector('[data-del-todo]');
+        const frag = document.createElement('span');
+        const chips = (saved.categories||[]).map(c =>
+          `<button type="button" class="todo-cat" data-pick-cats="${todoId}" data-ids="${savedIds}"><span class="cat-dot" style="background:${catColor(c.color_key)}"></span>${esc(c.name)}</button>`
+        ).join('');
+        frag.innerHTML = chips + `<button type="button" class="tag-add" data-pick-cats="${todoId}" data-ids="${savedIds}">+ tag</button>`;
+        [...frag.children].forEach(el => side.insertBefore(el, insertBefore));
+        bindCategoryPickers(side);
+      }catch(err){
+        input.checked = !input.checked;
+        alert(err.message);
+      }
+    }));
+  }));
 }
 
 function todoRowHtml(t, {withSource=false}={}){
+  const pending = !!t.pending;
+  const dis = pending ? ' disabled' : '';
   const overdue = t.due_date && t.status==='open' && t.due_date < todayISO();
   const duePart = t.due_date
-    ? `<button type="button" class="due-pill ${overdue?'overdue':''}" data-id="${t.id}" data-due="${t.due_date}">
+    ? `<button type="button" class="due-pill ${overdue?'overdue':''}" data-id="${t.id}" data-due="${t.due_date}"${dis}>
          <span class="mono">${overdue?'overdue · ':''}${fmtShortDay(t.due_date)}</span><span class="pencil">✎</span></button>`
-    : `<button type="button" class="due-add mono" data-id="${t.id}" data-due="">+ due date</button>`;
+    : `<button type="button" class="due-add mono" data-id="${t.id}" data-due=""${dis}>+ due date</button>`;
+  const catIds = (t.categories||[]).map(c => c.id).join(',');
+  const catChips = pending ? '' : (t.categories||[]).map(c =>
+    `<button type="button" class="todo-cat" data-pick-cats="${t.id}" data-ids="${catIds}"><span class="cat-dot" style="background:${catColor(c.color_key)}"></span>${esc(c.name)}</button>`
+  ).join('');
+  const addTag = pending
+    ? `<button type="button" class="tag-add" disabled>+ tag</button>`
+    : `<button type="button" class="tag-add" data-pick-cats="${t.id}" data-ids="${catIds}">+ tag</button>`;
   const heard = t.due_from_transcript ? `<span class="heard-label">heard in the transcript</span>` : '';
+  const adding = pending ? `<span class="mono" style="font-size:11px;color:var(--muted2)">Adding…</span>` : '';
   const source = withSource
-    ? (t.note_id ? `<a href="#" class="mono" data-open-note="${t.note_id}" style="font-size:11px;color:var(--muted2)">from “${esc(t.note_title)||'Untitled'}” ↗</a>` : `<span class="mono" style="font-size:11px;color:var(--muted2)">General Task</span>`)
+    ? (t.note_id ? `<a href="#" class="mono" data-open-note="${t.note_id}" style="font-size:11px;color:var(--muted2)">from “${esc(t.note_title)||'Untitled'}” ↗</a>` : `<span class="mono" style="font-size:11px;color:var(--muted2)">Manually added tasks</span>`)
     : '';
   return `
-    <div class="todo-row">
-      <button type="button" class="todo-check ${t.status==='done'?'done':''}" data-id="${t.id}" data-done="${t.status==='done'}">${t.status==='done'?'✓':''}</button>
+    <div class="todo-row"${pending ? ' data-pending-todo="1"' : ''}>
+      <button type="button" class="todo-check ${t.status==='done'?'done':''}" data-id="${t.id}" data-done="${t.status==='done'}"${dis}>${t.status==='done'?'✓':''}</button>
       <span class="todo-text ${t.status==='done'?'done':''}">${esc(t.text)}</span>
+      ${adding}
       ${source}
-      <span class="todo-side">${duePart}${heard}<button type="button" class="ghost tiny danger" data-del-todo="${t.id}" title="Delete task" style="padding:.1rem .4rem;margin-left:6px;border:0;color:var(--muted2)">✕</button></span>
+      <span class="todo-side" style="position:relative">${duePart}${catChips}${addTag}${heard}<button type="button" class="ghost tiny danger" data-del-todo="${t.id}" title="Delete task"${dis} style="padding:.1rem .4rem;margin-left:6px;border:0;color:var(--muted2)">✕</button></span>
     </div>`;
 }
 
@@ -953,9 +1562,49 @@ function openDueEditor(el){
 let activeNewKeySnippet = null;
 let showRevokedKeys = false;
 
+function bindCategorySettings(){
+  $$('[data-cat-color]').forEach(btn=> btn.addEventListener('click', ()=>{
+    const id = btn.dataset.catColor;
+    $$(`[data-cat-color="${id}"]`).forEach(other=> other.classList.toggle('on', other===btn));
+  }));
+  $$('[data-cat-save]').forEach(btn=> btn.addEventListener('click', async ()=>{
+    const id = btn.dataset.catSave;
+    const name = $(`[data-cat-name="${id}"]`).value.trim();
+    const color = $(`[data-cat-color="${id}"].on`)?.dataset.color || 'sage';
+    try{
+      await api('/api/todo-categories/'+id, {method:'PATCH', body: JSON.stringify({name, color_key: color})});
+      refreshDevice();
+    }catch(err){ say('#categoryMsg', err.message); }
+  }));
+  $$('[data-cat-del]').forEach(btn=> btn.addEventListener('click', async ()=>{
+    if(!await psConfirm({title:'Delete this category?', body:'To-dos stay; the tag is removed from them.', confirmLabel:'Delete', danger:true})) return;
+    try{
+      await api('/api/todo-categories/'+btn.dataset.catDel, {method:'DELETE'});
+      refreshDevice();
+    }catch(err){ say('#categoryMsg', err.message); }
+  }));
+  const addForm = $('#addCategoryForm');
+  if(addForm) addForm.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const name = $('#newCategoryName').value.trim();
+    if(!name) return;
+    try{
+      await api('/api/todo-categories', {method:'POST', body: JSON.stringify({name, color_key:'slate'})});
+      refreshDevice();
+    }catch(err){ say('#categoryMsg', err.message); }
+  });
+  $('#backfillCategories').addEventListener('click', async ()=>{
+    try{
+      const res = await api('/api/todos/backfill-categories', {method:'POST'});
+      say('#categoryMsg', `Tagged ${res.tagged} untagged to-dos`, true);
+    }catch(err){ say('#categoryMsg', err.message); }
+  });
+}
+
 async function refreshDevice(){
   const devices = await api('/api/devices');
   const keys = await api('/api/keys');
+  const categories = await api('/api/todo-categories');
   const admins = me && me.is_admin ? await api('/api/admin/users') : null;
   session = session || await api('/api/session');
   const v = $('#deviceView');
@@ -1031,6 +1680,32 @@ async function refreshDevice(){
       </div>
     </div>
 
+    <div class="panel" id="categoriesPanel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <h3 style="margin-bottom:0">Categories</h3>
+        <span class="mono" style="font-size:11px;color:var(--muted)">${categories.length} / 5</span>
+      </div>
+      <p class="hint">Up to 5 tags used by AI to organise new to-dos.</p>
+      ${categories.map(c => `
+        <div class="cat-row" data-cat-row="${c.id}">
+          <span class="cat-dot" style="background:${catColor(c.color_key)}"></span>
+          <input data-cat-name="${c.id}" value="${esc(c.name)}" maxlength="24" style="flex:1">
+          <span style="display:flex;gap:4px">
+            ${['sage','terracotta','slate','ochre','plum'].map(key => `<button type="button" class="cat-swatch ${c.color_key===key?'on':''}" data-cat-color="${c.id}" data-color="${key}" style="background:${catColor(key)}" title="${key}"></button>`).join('')}
+          </span>
+          <button type="button" class="ghost tiny" data-cat-save="${c.id}">Save</button>
+          ${categories.length > 1 ? `<button type="button" class="danger tiny" data-cat-del="${c.id}">Delete</button>` : ''}
+        </div>`).join('')}
+      ${categories.length < 5
+        ? `<form id="addCategoryForm" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
+            <input id="newCategoryName" maxlength="24" placeholder="New category" style="flex:1;min-width:140px">
+            <button type="submit">+ Add category (${categories.length}/5)</button>
+          </form>`
+        : '<p class="hint">Maximum of 5 categories reached</p>'}
+      <button type="button" class="ghost" id="backfillCategories" style="margin-top:.7rem">Auto-tag untagged to-dos</button>
+      <div class="msg" id="categoryMsg"></div>
+    </div>
+
     <div class="panel">
       <h3>Change password</h3>
       <form id="pwForm">
@@ -1045,6 +1720,7 @@ async function refreshDevice(){
     ${admins ? adminPanel(admins) : ''}`;
 
   $('#backToLibrary').addEventListener('click', ()=> switchView('library'));
+  bindCategorySettings(categories);
   $('#pwForm').addEventListener('submit', onChangePassword);
   $('#devForm').addEventListener('submit', onCreateDevice);
   $('#keyForm').addEventListener('submit', onCreateApiKey);
@@ -1141,7 +1817,7 @@ async function onCreateApiKey(e){
 }
 
 async function onRevokeApiKey(id){
-  if(!confirm('Revoke this API key? Connected AI agents using it will stop working immediately.')) return;
+  if(!await psConfirm({title:'Revoke this API key?', body:'Connected AI agents using it will stop working immediately.', confirmLabel:'Revoke', danger:true})) return;
   try{
     await api('/api/keys/'+id, {method:'DELETE'});
     refreshDevice();
@@ -1149,7 +1825,7 @@ async function onRevokeApiKey(id){
 }
 
 async function onDeleteApiKey(id){
-  if(!confirm('Permanently delete this key record?')) return;
+  if(!await psConfirm({title:'Delete this key record?', body:'This permanently deletes the key record.', confirmLabel:'Delete', danger:true})) return;
   try{
     await api('/api/keys/'+id+'?permanent=true', {method:'DELETE'});
     refreshDevice();
@@ -1243,7 +1919,7 @@ async function onCreateDevice(e){
 }
 
 async function onRevokeDevice(id){
-  if(!confirm('Revoke this pairing token? The device will stop syncing until you pair it again.')) return;
+  if(!await psConfirm({title:'Revoke this pairing token?', body:'The device will stop syncing until you pair it again.', confirmLabel:'Revoke', danger:true})) return;
   await api('/api/devices/'+id,{method:'DELETE'});
   refreshDevice();
 }
@@ -1265,7 +1941,7 @@ async function onToggleUser(id, active){
 }
 
 async function onDeleteUser(id, email){
-  if(!confirm(`Delete ${email}? Every note, to-do and audio file they own is deleted too. This cannot be undone.`)) return;
+  if(!await psConfirm({title:'Delete this account?', body:`Delete ${email}? Every note, to-do and audio file they own is deleted too. This cannot be undone.`, confirmLabel:'Delete', danger:true})) return;
   try{ await api('/api/admin/users/'+id,{method:'DELETE'}); }
   catch(err){ alert(err.message); }
   refreshDevice();

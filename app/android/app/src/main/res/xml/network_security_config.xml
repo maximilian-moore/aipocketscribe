@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android blocks cleartext HTTP from API 28 onward. PocketScribe is self-hosted
+  and a large share of installs point at a box on the owner's own network at
+  something like http://192.168.1.50:8000 - without this, every one of those
+  fails with an opaque error that reads like a broken server.
+
+  The app talks to exactly one host: the one the user typed. It warns, every
+  time, that an http:// origin is unencrypted (see _InsecureWarning in
+  lib/features/auth/signin_screen.dart). It does not refuse, because refusing
+  would lock out the private-by-design deployment this product exists for.
+
+  Trust anchors are SYSTEM ONLY, deliberately. Adding <certificates src="user"/>
+  would let anything signed by a user-installed CA - added by the user, or
+  pushed by a compromised or coerced MDM profile - pass Android's own chain
+  validation and never reach badCertificateCallback at all, silently bypassing
+  the fingerprint pinning in lib/api/tls_trust.dart for that whole class of
+  certificate. A self-hoster running a private CA is not shut out: their
+  certificate goes through the same trust-on-first-use flow as any other
+  self-signed one, where the user sees the fingerprint and accepts it
+  explicitly. One honest path is better than two, one of which quietly skips
+  the check.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

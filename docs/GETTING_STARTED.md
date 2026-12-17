@@ -112,7 +112,7 @@ Here you type `echo hello`, press Enter, and `hello` is what the computer
 printed back.
 
 `<LIKE THIS>` means "replace this with something only you know", **including the
-angle brackets**. `<YOUR-IP>` becomes `192.168.1.20`, not `<192.168.1.20>`.
+angle brackets**. `<YOUR-IP>` becomes `192.168.1.50`, not `<192.168.1.50>`.
 
 **Opening a terminal:**
 
@@ -288,7 +288,7 @@ $ docker compose logs backend | grep -A4 "FIRST RUN"
 >   ==========================================================
 >    FIRST RUN — an admin account was created for you:
 >      email:    you@example.com
->      password: Xk4mQp8vRn2wLt6y
+>      password: <generated password>
 >    Also saved to /data/initial-admin-password.txt. Sign in, change it, delete that file.
 >   ==========================================================
 > ```
@@ -473,7 +473,7 @@ on your home network.
 
 ```mermaid
 flowchart LR
-    B["📟 Device<br/>on your Wi-Fi"] -->|"http://192.168.1.20:8080 ✅"| C["💻 Your computer"]
+    B["📟 Device<br/>on your Wi-Fi"] -->|"http://192.168.1.50:8080 ✅"| C["💻 Your computer"]
     B -.->|"http://localhost:8080 ❌<br/>(means the device itself)"| X["nothing"]
 ```
 
@@ -483,7 +483,7 @@ flowchart LR
 - **macOS** — `ipconfig getifaddr en0` (try `en1` if that is blank).
 - **Linux** — `hostname -I` and take the first number.
 
-It looks like `192.168.1.20` or `10.0.0.42`.
+It looks like `192.168.1.50` or `10.0.0.42`.
 
 > **Remark — this address can change.** Home routers hand out addresses on a
 > lease. If your device suddenly cannot sync weeks later, check this first. The
@@ -803,7 +803,7 @@ sequenceDiagram
 
    | Field | What to type | Example |
    |---|---|---|
-   | **Backend URL** | `http://` + your computer's address + `:8080` | `http://192.168.1.20:8080` |
+   | **Backend URL** | `http://` + your computer's address + `:8080` | `http://192.168.1.50:8080` |
    | **Pairing token** | The long token from [§4.1](#41-create-a-pairing-token) | `kJ8s...9fQ` |
 
 5. Tap **Save**.
@@ -814,8 +814,8 @@ sequenceDiagram
 > - include **`:8080`**,
 > - have **no trailing slash**.
 >
-> `http://192.168.1.20:8080` ✅ &nbsp;&nbsp; `192.168.1.20` ❌ &nbsp;&nbsp;
-> `http://localhost:8080` ❌ &nbsp;&nbsp; `http://192.168.1.20:8080/` ❌
+> `http://192.168.1.50:8080` ✅ &nbsp;&nbsp; `192.168.1.50` ❌ &nbsp;&nbsp;
+> `http://localhost:8080` ❌ &nbsp;&nbsp; `http://192.168.1.50:8080/` ❌
 
 > **Remark — your phone will complain about "no internet".** While you are
 > joined to `PocketScribe-Setup`, that network genuinely has no internet

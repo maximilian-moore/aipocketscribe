@@ -1,4 +1,4 @@
-"""Per-recording processing progress.
+"""Per-recording processing progress (MA-10).
 
 Run: TRANSCRIBE_ENGINE=mock LLM_ENGINE=mock python test_recording_progress.py
 

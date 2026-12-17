@@ -3,8 +3,11 @@
 Thanks for taking a look. This is a small self-hosted project — issues,
 questions and pull requests are all welcome.
 
-By contributing you agree that your contribution is licensed under the
-[AGPL-3.0](LICENSE), the same terms as the rest of the project.
+By submitting a contribution, you confirm that you wrote it or have the right
+to submit it. You license it under the [AGPL-3.0](LICENSE), the same terms as
+the rest of the project, and you also allow the maintainer to distribute it
+under other terms, for example in app stores. If you can't agree to this,
+please open an issue instead of a pull request.
 
 ## Getting set up
 

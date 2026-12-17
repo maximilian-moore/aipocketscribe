@@ -135,7 +135,7 @@ def main():
     check(audio2.content == big, "restarting at seq 0 discards the earlier attempt")
     check(len(audio2.content) < len(small), "no stale tail was concatenated on")
 
-    # --- discarding a probe upload --------------------------------------------
+    # --- discarding a probe upload (MA-27) ------------------------------------
     # The app's connection check proves /ingest works end to end by sending one
     # real chunk to a throwaway uid. Without a way to take that chunk back,
     # every run of the check would leave audio in incoming/ for ever.

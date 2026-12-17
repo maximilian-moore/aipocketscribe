@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identical to values/styles.xml on purpose. The app is light-only for v1
+     (design brief §2, matching the dashboard), so a phone with system dark
+     mode on must not get a black window behind a warm off-white UI. -->
+<resources>
+    <!-- Theme applied to the Android Window while the process is starting. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
+    <!-- Theme applied as soon as the process has started: the colour of the
+         window behind the Flutter UI while it initialises, and behind it while
+         it runs. -->
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/ps_paper</item>
+    </style>
+</resources>

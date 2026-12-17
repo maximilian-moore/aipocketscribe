@@ -114,7 +114,7 @@ services:
     deploy:
       resources:
         limits:
-          # gemma4:e4b's CPU footprint is ~9.4 GB (docs/PROJECT_STATUS.md).
+          # gemma4:e4b's measured CPU footprint is ~9.4 GB.
           # 8g still swaps; 10g is the smallest limit that holds it.
           memory: ${OLLAMA_MEM_LIMIT:-10g}
 

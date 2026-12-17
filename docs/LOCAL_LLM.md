@@ -16,7 +16,7 @@ GPT-4-class quality.
 
 **`gemma4:e4b` is the recommended and only supported model.** `OLLAMA_MODEL`
 still accepts any Ollama tag, but nothing else has been tested against this
-pipeline's actual output — the eval (`eval/`, 2026-08-23) ran `gemma4:e4b`
+pipeline's actual output. The August 2026 evaluation ran `gemma4:e4b`
 against `gemma4:e2b` and `qwen2.5:7b` on realistic and real-recorded meeting
 fixtures, and the alternatives were rejected on real defects, not just lower
 scores: `gemma4:e2b` invented decisions (promoted "consider X" / "explore Y"

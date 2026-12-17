@@ -7,7 +7,7 @@ whether it worked.
 **What you need before you start**
 
 - A computer at home running Ubuntu (or Debian) Linux that stays switched on.
-- Its address on your home network, e.g. `192.168.1.20`.
+- Its address on your home network, e.g. `192.168.1.50`.
 - The username and password (or SSH key) for that computer.
 - Roughly 45 minutes. Most of it is waiting for things to download.
 
@@ -46,16 +46,16 @@ Open the Terminal app on your own laptop:
 - **Linux**: press `Ctrl + Alt + T`.
 
 Now connect to your server. Replace `you` with your username on the server and
-`192.168.1.20` with your server's address:
+`192.168.1.50` with your server's address:
 
 ```
-$ ssh you@192.168.1.20
+$ ssh you@192.168.1.50
 ```
 
 The very first time, it asks something like:
 
 ```
-The authenticity of host '192.168.1.20' can't be established.
+The authenticity of host '192.168.1.50' can't be established.
 ED25519 key fingerprint is SHA256:abc123...
 Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
@@ -150,7 +150,7 @@ $ exit
 You are back on your own laptop. Connect again and return to the folder:
 
 ```
-$ ssh you@192.168.1.20
+$ ssh you@192.168.1.50
 $ cd ~/pocketscribe
 $ ./deploy/install.sh
 ```
@@ -181,7 +181,7 @@ manager or a notes app:
   ------------------------------------------------------------
    Your dashboard login (also saved in backend/.env):
      email:    you@example.com
-     password: Xk4mQp8vRn2wLt6y
+     password: <generated password>
    Change it after your first sign-in.
   ------------------------------------------------------------
 ```
@@ -202,13 +202,13 @@ You are finished when you see:
 ```
 ==> Up.
   Open this in your browser now:
-      http://192.168.1.20:8080
+      http://192.168.1.50:8080
 ```
 
 ### 3e. Open the dashboard
 
 On any device on your home network, open a browser and go to the address it
-printed, e.g. `http://192.168.1.20:8080`.
+printed, e.g. `http://192.168.1.50:8080`.
 
 Sign in with the email and password from step 3c.
 
@@ -316,12 +316,12 @@ panel, create an **A record**:
 
 This part happens in your router's settings, and every router words it
 differently. Look for **Port forwarding**, **NAT**, or **Virtual server**, and
-create two rules pointing at your server's local address (`192.168.1.20`):
+create two rules pointing at your server's local address (`192.168.1.50`):
 
 | External port | Internal port | Protocol | To |
 |---|---|---|---|
-| 80 | 80 | TCP | 192.168.1.20 |
-| 443 | 443 | TCP | 192.168.1.20 |
+| 80 | 80 | TCP | 192.168.1.50 |
+| 443 | 443 | TCP | 192.168.1.50 |
 
 Port 80 is required — it is how the security certificate is issued, not just
 for redirects.
@@ -382,7 +382,7 @@ $ docker compose up -d
 ```
 
 > **Important side effect:** from now on, signing in at
-> `http://192.168.1.20:8080` will bounce you back to the login screen. That is
+> `http://192.168.1.50:8080` will bounce you back to the login screen. That is
 > the setting working as intended — your browser is refusing to send the login
 > cookie over an unencrypted connection. **Use `https://notes.example.com`
 > from now on**, at home and away.
@@ -413,7 +413,7 @@ Now put it into the device:
 4. Tap **Configure Wi-Fi**, choose your home Wi-Fi, and enter its password.
 5. Fill in the two extra boxes:
    - **Backend URL**: `https://notes.example.com`
-     (or `http://192.168.1.20:8080` if you skipped step 4)
+     (or `http://192.168.1.50:8080` if you skipped step 4)
    - **Pairing token**: paste what you copied
 6. Tap **Save**. The device restarts and joins your Wi-Fi.
 

@@ -1,4 +1,4 @@
-"""Live draft transcript over a half-uploaded recording.
+"""Live draft transcript over a half-uploaded recording (MA-09).
 
 Run: TRANSCRIBE_ENGINE=mock LLM_ENGINE=mock python test_draft_transcript.py
 
@@ -8,7 +8,7 @@ real on its final chunk; here the phone is still talking and wants its own
 words back. Four properties matter and each has checks below:
 
   * the buffered audio is transcribable at all — raw PCM chunks concatenate
-    into valid audio, which is the whole reason the phone sends PCM rather than a
+    into valid audio, which is the whole reason MA-ADR-04 picked PCM over a
     codec;
   * **each run decodes only the new audio.** Re-transcribing the whole
     recording every 15 s would cost time proportional to its length, making the
@@ -45,7 +45,7 @@ from app.main import app  # noqa: E402
 ALICE = {"email": "alice@example.com", "password": "alice-pass-1234"}
 BOB = {"email": "bob@example.com", "password": "bob-pass-1234"}
 
-# 5 seconds of PCM16 / 16 kHz / mono, exactly what the phone sends.
+# 5 seconds of PCM16 / 16 kHz / mono, exactly what the phone sends (MA-ADR-04).
 CHUNK_BYTES = 160_000
 BYTES_PER_S = 32_000
 
@@ -279,7 +279,7 @@ def main():
           "draft never runs enrichment")
 
     # --- another user's uid never yields their draft -------------------------
-    # The original spec names this check as "returns 404". It is served as 200-with-empty
+    # MA-09 names this check as "returns 404". It is served as 200-with-empty
     # instead, deliberately: the same shape comes back for every uid an account
     # has nothing under, so it distinguishes nothing about anyone else's
     # recordings — whereas a 404/200 split would itself be the oracle. What the

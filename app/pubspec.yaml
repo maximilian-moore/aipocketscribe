@@ -1,0 +1,87 @@
+name: pocketscribe
+description: >-
+  PocketScribe mobile — record a thought or a meeting on your phone and have it
+  come back written up, tagged, and turned into to-dos you can tick off.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.0
+  # The code uses Color.r/.g/.b, withValues() and CardThemeData, none of which
+  # exist on an older Flutter. Without this floor `pub get` succeeds and the
+  # analyzer then fails with errors that do not point at the cause.
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State. Providers are directly constructible in tests without a widget tree,
+  # which is what the unit-testable state machines later in the plan need.
+  flutter_riverpod: ^2.6.1
+
+  # HTTP. Needed over bare `http` for upload progress, a cookie jar and an
+  # error interceptor.
+  dio: ^5.9.0
+  dio_cookie_manager: ^3.2.0
+  cookie_jar: ^4.0.8
+
+  # The outbox and the local read cache (MA-ADR-08). Typed queries and real
+  # migrations; a hand-rolled sqflite layer would need both written twice.
+  drift: ^2.28.2
+  sqlite3_flutter_libs: ^0.5.40
+
+  # Audio capture. Chosen for startStream(), which hands over raw PCM frames —
+  # MA-ADR-04's whole upload design depends on getting PCM rather than an
+  # encoded file.
+  record: ^6.1.1
+
+  # The device token goes in the platform keystore and nowhere else
+  # (architecture §8).
+  flutter_secure_storage: ^9.2.4
+  # The server origin and accepted certificate fingerprints. Neither is a
+  # secret: the origin is typed by the user, and a fingerprint is public
+  # certificate data. Keeping them out of the keystore leaves the keystore for
+  # things that actually are secrets.
+  shared_preferences: ^2.5.3
+  # Names the phone when it registers itself, e.g. "Max's iPhone".
+  device_info_plus: ^11.5.0
+  # Where the database, the cookie jars and the recorded audio live: the app's
+  # private container, so a signed-out phone can be made to retain nothing.
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  # SHA-256 of a server certificate, for trust-on-first-use.
+  crypto: ^3.0.6
+  just_audio: ^0.10.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  # Generates database.g.dart from the table definitions.
+  drift_dev: ^2.28.2
+  build_runner: ^2.4.15
+  # Every API test runs against this. None of them touch the network.
+  http_mock_adapter: ^0.6.1
+  image: ^3.3.0
+flutter:
+  uses-material-design: true
+
+  # Bundled, not fetched. See the note on PsType in lib/theme/theme.dart: a
+  # release Android build has no INTERNET permission for the debug-time font
+  # download, and a self-hosted product should not call Google to draw its own
+  # labels. Both families are SIL Open Font License 1.1; the licence files sit
+  # beside the fonts.
+  fonts:
+    # Published as a variable font only, so one file covers every weight and
+    # PsType drives the `wght` axis with a FontVariation.
+    - family: Space Grotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk-VariableFont_wght.ttf
+    - family: IBM Plex Mono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500

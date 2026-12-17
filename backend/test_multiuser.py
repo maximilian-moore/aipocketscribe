@@ -62,7 +62,7 @@ def main():
     bob = TestClient(app)
     check(bob.post("/api/login", json=BOB).status_code == 200, "bob signs in")
     check(bob.get("/api/admin/users").status_code == 403, "bob cannot list users — he is not an admin")
-    check(bob.post("/api/admin/users", json={"email": "x@y.zz", "password": "0123456789"}).status_code == 403,
+    check(bob.post("/api/admin/users", json={"email": "x@example.test", "password": "0123456789"}).status_code == 403,
           "bob cannot create users")
 
     # Each pairs their own recorder.

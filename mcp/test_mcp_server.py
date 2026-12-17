@@ -1,4 +1,4 @@
-"""MCP contract tests for mcp/server.py.
+"""MCP contract tests for mcp/server.py (BL-005-T01 .. BL-005-T08).
 
 Each test talks to mcp/server.py over real MCP stdio (mcp.ClientSession) while
 the server talks to a live FastAPI backend (uvicorn on 127.0.0.1, ephemeral

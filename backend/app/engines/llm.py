@@ -142,7 +142,8 @@ def _model_for(tier: str, provider: str) -> str:
 
 
 def complete(system: str, user: str, *, tier: str = "cheap", max_tokens: int = 2000,
-             schema: dict | None = None, providers: list[str] | None = None) -> str:
+             schema: dict | None = None, providers: list[str] | None = None,
+             timeout_s: float | None = None) -> str:
     """Return the model's text response. Raises if every candidate provider
     fails (or none is configured) — the caller's own fallback (e.g.
     engines/enrich.py's mock heuristics) takes it from there.
@@ -163,7 +164,7 @@ def complete(system: str, user: str, *, tier: str = "cheap", max_tokens: int = 2
     last_exc: Exception | None = None
     for provider in order:
         try:
-            return _dispatch(provider, system, user, tier, max_tokens, schema)
+            return _dispatch(provider, system, user, tier, max_tokens, schema, timeout_s)
         except Exception as e:
             log.warning("LLM provider %s failed (%s); trying next", provider, e)
             last_exc = e
@@ -172,10 +173,11 @@ def complete(system: str, user: str, *, tier: str = "cheap", max_tokens: int = 2
 
 
 def _dispatch(provider: str, system: str, user: str, tier: str, max_tokens: int,
-              schema: dict | None) -> str:
+              schema: dict | None, timeout_s: float | None = None) -> str:
     if provider == "local":
+        effective_timeout = settings.ollama_timeout_s if timeout_s is None else timeout_s
         return _complete_ollama(system, user, settings.ollama_url, settings.ollama_model,
-                                 settings.ollama_timeout_s, max_tokens, schema)
+                                 effective_timeout, max_tokens, schema)
     if provider == "cortecs":
         return _complete_openai_compatible(
             system, user, _model_for(tier, "cortecs"), max_tokens,

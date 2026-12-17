@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="930" viewBox="0 0 720 930" role="img" aria-labelledby="title description">
+  <title id="title">From voice to organized notes</title>
+  <desc id="description">Record on the phone app or the ESP32 recorder; recordings sync to your self-hosted server when connected. The server transcribes, cleans up, and finds to-dos. A quick note becomes cleaned-up text with a title, tags and a to-do. A meeting, started after a consent reminder, gets a summary, its decisions and action items that land in your to-do list. Every note keeps its full transcript and the original audio. The examples are fictional.</desc>
+  <defs>
+    <linearGradient id="orange">
+      <stop stop-color="#FF5A1F"/>
+      <stop offset="1" stop-color="#FF8A3D"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#FFE4D6"/>
+      <stop offset="1" stop-color="#FFE4D6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="case" x2="0.85" y2="1">
+      <stop stop-color="#FF9E58"/>
+      <stop offset="0.55" stop-color="#FF7533"/>
+      <stop offset="1" stop-color="#FF5A1F"/>
+    </linearGradient>
+    <linearGradient id="server" x2="0" y2="1">
+      <stop stop-color="#5C554B"/>
+      <stop offset="1" stop-color="#14110D"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#4C2B1D" flood-opacity=".12"/>
+    </filter>
+  </defs>
+
+  <rect x="1" y="1" width="718" height="928" rx="22" fill="#F8F5F0" stroke="#E6DED2" stroke-width="2"/>
+  <ellipse cx="560" cy="230" rx="170" ry="140" fill="url(#glow)"/>
+  <ellipse cx="120" cy="700" rx="120" ry="150" fill="url(#glow)"/>
+
+  <g font-family="Montserrat, 'Plus Jakarta Sans', 'Space Grotesk', system-ui, sans-serif" fill="#14110D">
+    <!-- Headline -->
+    <text x="40" y="66" font-size="47" font-weight="800" letter-spacing="-1.7">From voice to</text>
+    <text x="40" y="119" font-size="47" font-weight="800" fill="#FF5A1F" letter-spacing="-1.7">organized notes</text>
+    <rect x="40" y="141" width="640" height="4" rx="2" fill="url(#orange)"/>
+    <rect x="514" y="93" width="166" height="28" rx="14" fill="#FFF2EA" stroke="#FFDAC7"/>
+    <text x="597" y="112" text-anchor="middle" fill="#C2410C" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="700" letter-spacing=".6">FICTIONAL DEMO</text>
+
+    <!-- 1. Capture -->
+    <g fill="#FFF" stroke="#E6DED2" stroke-width="1.5">
+      <rect x="40" y="170" width="310" height="112" rx="19"/>
+      <rect x="370" y="170" width="310" height="112" rx="19"/>
+    </g>
+    <g transform="translate(62 186)" filter="url(#shadow)">
+      <rect width="44" height="80" rx="11" fill="#14110D"/>
+      <rect x="3.5" y="3.5" width="37" height="73" rx="8" fill="#F8F5F0"/>
+      <rect x="16" y="6" width="12" height="3.5" rx="1.75" fill="#14110D"/>
+      <circle cx="22" cy="41" r="12" fill="#FF5A1F"/>
+      <rect x="19.5" y="34" width="5" height="9" rx="2.5" fill="#14110D"/>
+      <path d="M18 41v1a4 4 0 008 0v-1m-4 5v2.5" fill="none" stroke="#14110D" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <text x="124" y="214" font-size="21" font-weight="800">Phone app</text>
+    <g fill="#5C554B" font-size="16">
+      <text x="124" y="240">Android and iOS. Works</text>
+      <text x="124" y="261">offline, uploads later.</text>
+    </g>
+
+    <g transform="translate(386 196) rotate(-8 40 31)" filter="url(#shadow)">
+      <rect x="-3" y="4" width="84" height="62" rx="10" fill="#C2410C"/>
+      <rect width="84" height="62" rx="10" fill="url(#case)" stroke="#FFB27A"/>
+      <path d="M10 28v5m3.5-9v13m3.5-15v17m3.5-13v9" stroke="#792807" stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="30" y="16" width="46" height="36" rx="3.5" fill="#14110D"/>
+      <rect x="32.5" y="18.5" width="41" height="31" rx="2" fill="#F2EEE8"/>
+      <path d="M37 25h30m-30 6h22m-22 6h28m-28 6h18" stroke="#5C554B" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <text x="486" y="214" font-size="21" font-weight="800">ESP32 recorder</text>
+    <g fill="#5C554B" font-size="16">
+      <text x="486" y="240">Two buttons, e-paper.</text>
+      <text x="486" y="261">Saves to microSD.</text>
+    </g>
+
+    <path d="M195 282v14q0 9 9 9h312q9 0 9-9v-14m-165 36v10" fill="none" stroke="#FF5A1F" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="m354 323 6 6 6-6" fill="none" stroke="#FF5A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="255" y="292" width="210" height="26" rx="13" fill="#FFF2EA" stroke="#FFDAC7"/>
+    <text x="360" y="310" text-anchor="middle" fill="#C2410C" font-size="15" font-weight="700">Syncs when connected</text>
+
+    <!-- 2. Server -->
+    <rect x="40" y="340" width="640" height="112" rx="19" fill="#FFF" stroke="#E6DED2" stroke-width="1.5" filter="url(#shadow)"/>
+    <g transform="translate(62 360)">
+      <path d="M0 9 8 0h40l8 9z" fill="#7D7365"/>
+      <rect y="8" width="56" height="22" rx="5" fill="url(#server)"/>
+      <path d="M9 14v9m5-9v9m5-9v9m5-9v9" stroke="#9D9181" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="46" cy="19" r="2.4" fill="#FF8A3D"/>
+    </g>
+    <text x="134" y="381" font-size="24" font-weight="800" letter-spacing="-.4">Your self-hosted server</text>
+    <g fill="#FFF2EA" stroke="#FFDAC7">
+      <rect x="62" y="404" width="180" height="32" rx="16"/>
+      <rect x="270" y="404" width="180" height="32" rx="16"/>
+      <rect x="478" y="404" width="180" height="32" rx="16"/>
+    </g>
+    <g fill="#C2410C" text-anchor="middle" font-size="16" font-weight="750">
+      <text x="152" y="425">Transcribe</text>
+      <text x="360" y="425">Clean up</text>
+      <text x="568" y="425">Find to-dos</text>
+    </g>
+    <path d="M246 420h18m-5-5 5 5-5 5m190-5h18m-5-5 5 5-5 5" fill="none" stroke="#FF5A1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <path d="M360 452v14m-165 18v-9q0-9 9-9h312q9 0 9 9v9" fill="none" stroke="#FF5A1F" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M189 478l6 6 6-6M519 478l6 6 6-6" fill="none" stroke="#FF5A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 3. Two kinds of recording -->
+    <rect x="40" y="494" width="310" height="340" rx="19" fill="#FFF" stroke="#E6DED2" stroke-width="1.5" filter="url(#shadow)"/>
+    <rect x="370" y="494" width="310" height="340" rx="19" fill="#FFF" stroke="#E6DED2" stroke-width="1.5" filter="url(#shadow)"/>
+    <path d="M40 513a19 19 0 0119-19h272a19 19 0 0119 19v53H40z" fill="#FFF2EA"/>
+    <path d="M370 513a19 19 0 0119-19h272a19 19 0 0119 19v53H370z" fill="#FFF2EA"/>
+    <g font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="700" letter-spacing=".8" fill="#C2410C">
+      <text x="62" y="520">QUICK NOTE</text>
+      <text x="392" y="520">MEETING · CONSENT FIRST</text>
+    </g>
+    <text x="62" y="550" font-size="21" font-weight="800">Cleaned-up text</text>
+    <text x="392" y="550" font-size="21" font-weight="800">Summary + decisions</text>
+
+    <g font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="700" letter-spacing=".8" fill="#7D7365">
+      <text x="62" y="594">YOU SAY</text>
+      <text x="62" y="676">CLEANED NOTE</text>
+      <text x="62" y="734">TITLE · TAGS</text>
+      <text x="62" y="784">TO-DO</text>
+      <text x="392" y="594">SUMMARY</text>
+      <text x="392" y="676">DECISION</text>
+      <text x="392" y="734">ACTION ITEMS</text>
+    </g>
+    <g font-size="16.5" fill="#5C554B" font-style="italic">
+      <text x="62" y="618">“Uhm, remind me to book</text>
+      <text x="62" y="640">the, the van for Friday.”</text>
+    </g>
+    <g font-size="16.5" fill="#5C554B">
+      <text x="392" y="618">Venue is ready. Signage</text>
+      <text x="392" y="640">is the last open item.</text>
+    </g>
+    <path d="M62 656h266M392 656h266" stroke="#E6DED2"/>
+    <g font-size="17.5" font-weight="700">
+      <text x="62" y="700">Book the van for Friday.</text>
+      <text x="62" y="758">Van booking · #errands</text>
+      <text x="392" y="700">Open Saturday at 10:00.</text>
+    </g>
+
+    <!-- to-do rows -->
+    <g fill="#FFF" stroke="#C2410C" stroke-width="1.8">
+      <rect x="62" y="794" width="19" height="19" rx="5"/>
+      <rect x="392" y="744" width="19" height="19" rx="5"/>
+      <rect x="392" y="776" width="19" height="19" rx="5"/>
+    </g>
+    <g font-size="16.5" font-weight="700">
+      <text x="92" y="809">Book the van</text>
+      <text x="422" y="759">Print signage cards</text>
+      <text x="422" y="791">Confirm volunteers</text>
+    </g>
+    <g font-size="15" fill="#7D7365" text-anchor="end" font-weight="600">
+      <text x="328" y="809">due Fri</text>
+    </g>
+    <text x="392" y="820" font-size="14" fill="#C2410C" font-weight="700">→ added to your to-do list</text>
+
+    <!-- footer -->
+    <text x="360" y="872" text-anchor="middle" font-size="17" fill="#5C554B">Every note keeps its full transcript and the original audio.</text>
+    <rect x="40" y="898" width="640" height="4" rx="2" fill="url(#orange)"/>
+  </g>
+</svg>

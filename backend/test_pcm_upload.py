@@ -1,10 +1,10 @@
-"""A phone-shaped upload has to end up transcribable.
+"""A phone-shaped upload has to end up transcribable (MA-08).
 
 Run: TRANSCRIBE_ENGINE=mock LLM_ENGINE=mock python test_pcm_upload.py
 
 The recorder sends WAV with a header in chunk 0; the phone sends headerless
 PCM, because raw PCM concatenates by byte-append and that is what makes a
-half-uploaded recording transcribable. The cost is that the
+half-uploaded recording transcribable (MA-ADR-04). The cost is that the
 *assembled* file is not a container — and everything downstream assumes one.
 faster-whisper decodes through ffmpeg, which cannot sniff a raw stream; the
 cloud engine uploads the file to an API that rejects `.pcm`; and

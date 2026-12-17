@@ -122,7 +122,11 @@ In your Antigravity MCP settings or sidecar configuration:
 You can test the MCP server in a visual web inspector without calling an LLM:
 
 ```bash
-npx @modelcontextprotocol/inspector mcp/.venv/bin/python mcp/server.py --url https://notes.yourdomain.com --key psk_live_example
+read -r -s -p 'API key: ' AI_SCRIBE_API_KEY
+printf '\n'
+AI_SCRIBE_API_KEY="$AI_SCRIBE_API_KEY" npx @modelcontextprotocol/inspector \
+  mcp/.venv/bin/python mcp/server.py --url https://notes.yourdomain.com
+unset AI_SCRIBE_API_KEY
 ```
 
 (Requires Node.js with `npx`.)

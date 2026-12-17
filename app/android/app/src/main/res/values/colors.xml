@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- `paper` from the design tokens (docs/MOBILE_APP_DESIGN_BRIEF.md §2).
+         Kept in sync with PsColors.paper in lib/theme/tokens.dart by hand —
+         the launch window is drawn by Android before any Dart runs, so it
+         cannot read the Dart tokens. -->
+    <color name="ps_paper">#F8F5F0</color>
+</resources>

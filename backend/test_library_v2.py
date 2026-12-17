@@ -143,7 +143,7 @@ def main():
 
     # --- editing the label ----------------------------------------------------
     # The model's wording of a spoken action item is a starting point, not a
-    # record. The phone edits these inline, so the write has to exist.
+    # record. The phone edits these inline (MA-15), so the write has to exist.
     check(owner.patch(f"/api/todos/{tid}", json={"text": "  Send Sarah the report  "}
                       ).status_code == 200, "the user can rewrite a to-do's text")
     relabelled = [t for t in owner.get("/api/todos").json() if t["id"] == tid][0]

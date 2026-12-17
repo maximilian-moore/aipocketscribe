@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window Android paints before Flutter's first frame. It is the app's
+     `paper`, not white and not black: the app is light-only by decision
+     (design brief §2), so a dark-mode phone getting the stock black splash
+     would flash black, then warm off-white, on every cold start. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ps_paper" />
+</layer-list>

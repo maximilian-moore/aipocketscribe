@@ -9,6 +9,11 @@ backend/.env
 *.key
 *.p12
 *.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.cer
+key.properties
 id_rsa*
 credentials.json
 secrets.json

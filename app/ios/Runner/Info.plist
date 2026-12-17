@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>AI PocketScribe</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>AI PocketScribe</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIMainStoryboardFile</key>
+	<string>Main</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- Not optional in the way an Android permission is optional: iOS
+	     TERMINATES the app the moment it touches the microphone without this
+	     key. A missing description is an unconditional crash on the app's core
+	     action, not a denied request. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PocketScribe records what you say so your server can write it up as a note.</string>
+	<!-- PocketScribe is self-hosted. iOS App Transport Security blocks
+	     non-HTTPS, and a large share of installs point at a box on the owner's
+	     own network at something like http://192.168.1.50:8000 - without an
+	     exception every one of those fails with no useful diagnostic.
+	
+	     NSAllowsLocalNetworking rather than NSAllowsArbitraryLoads: the latter
+	     drops ATS's minimum TLS version, cipher-suite and forward-secrecy
+	     requirements for EVERY connection the app makes, including ordinary
+	     https:// ones that need no exception at all. This narrower key covers
+	     exactly the documented case - a bare IP address or a .local name on the
+	     user's own network.
+	
+	     The cost, stated rather than hidden: a plain http:// address for a
+	     PUBLIC hostname is refused by iOS. That is a narrow edge of the design
+	     (the app allows an explicit http:// scheme anywhere), and it is worth
+	     less than leaving TLS requirements off app-wide. Such a server is
+	     reachable on Android, and on iOS by putting it behind HTTPS. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<!-- iOS 14+ needs BOTH of these before the app may touch the local network
+	     at all, including .local names. Without them the connection fails with
+	     no diagnostic worth reading, which is the single most confusing way this
+	     app can appear broken. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PocketScribe connects to the server you run on your own network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_http._tcp</string>
+		<string>_https._tcp</string>
+	</array>
+</dict>
+</plist>

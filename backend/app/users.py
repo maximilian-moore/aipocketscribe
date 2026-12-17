@@ -13,7 +13,7 @@ from pathlib import Path
 from sqlmodel import Session, select
 
 from .config import settings
-from .db import adopt_orphan_rows, session_scope
+from .db import adopt_orphan_rows, delete_user_categories, session_scope
 from .models import ApiKey, Device, Note, Recording, Todo, User, now
 from . import security, storage
 
@@ -94,6 +94,7 @@ def delete_user(s: Session, user: User) -> None:
     first would, on a failed commit, leave the rows intact and pointing at
     files that no longer exist.
     """
+    delete_user_categories(s, user.id)
     for todo in s.exec(select(Todo).where(Todo.user_id == user.id)).all():
         s.delete(todo)
     for note in s.exec(select(Note).where(Note.user_id == user.id)).all():

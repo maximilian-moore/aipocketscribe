@@ -23,23 +23,36 @@ from fastapi import (
     FastAPI, Depends, HTTPException, UploadFile, File, Form,
     BackgroundTasks, Request, Response, Body,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlmodel import select
 
 from .config import settings
-from .db import init_db, session_scope
+from .db import (
+    CATEGORY_CAP,
+    CategoryError, CategoryNotFound, apply_links_if_untagged, categories_by_todo,
+    create_category, delete_category, delete_todo_links, immediate_session_scope,
+    init_db, list_categories, replace_todo_links, session_scope, update_category,
+)
 from .models import ApiKey, Device, Recording, Note, Todo, Mode, SyncStatus, User, now
 from . import storage, auth, users, draft
 from .engines import transcribe as stt
 from .engines import llm
 from .engines import enrich
-from .pipeline import process_recording, pending_recording_ids, resume_unfinished
+from .pipeline import (
+    process_recording, pending_recording_ids, reprocess_note_from_transcript,
+    resume_unfinished,
+)
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("pocketscribe")
 
-app = FastAPI(title="AI PocketScribe", version="0.3.0")
+# No interactive API docs or schema: the server is reachable from the internet,
+# and nothing (dashboard, app, MCP server) reads them. Keep them off.
+app = FastAPI(
+    title="AI PocketScribe", version="0.3.0",
+    docs_url=None, redoc_url=None, openapi_url=None,
+)
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent.parent / "dashboard"
 
@@ -123,35 +136,39 @@ async def ingest(
     """
     owner_id = device.user_id
     data = await chunk.read()
-    # seq 0 always means "start this recording from the beginning". Dropping
-    # whatever was buffered before is what makes a restart safe: a previous
-    # attempt at a different chunk size leaves a longer tail of parts behind,
-    # and assemble() would concatenate those onto the end of the new upload.
-    if seq == 0:
-        storage.reset_chunks(owner_id, recording_uid)
-    storage.save_chunk(owner_id, recording_uid, seq, data)
-
-    if not final:
-        return {"received": True, "recording_uid": recording_uid, "seq": seq, "final": False}
-
-    audio = storage.assemble(owner_id, recording_uid, ext=audio_ext)
-    # The phone uploads headerless PCM. Nothing downstream can read
-    # that: the transcription engines decode through ffmpeg or hand the file to
-    # a hosted API, and /api/audio serves it as audio/wav. The header goes on
-    # here, at the first moment the total length is known.
-    audio = stt.wrap_pcm_as_wav(audio)
-    if mock_transcript:  # lets the simulator inject known text for mock STT
-        audio.with_suffix(audio.suffix + ".mock.txt").write_text(mock_transcript, encoding="utf-8")
-
-    try:
-        # sqlmodel>=0.0.50 rejects a naive started_at against the aware
-        # values now() writes. A device clock with no offset is UTC.
-        started = _aware(datetime.fromisoformat(started_at)) if started_at else now()
-    except ValueError:
-        started = now()
-
-    with session_scope() as s:
+    # Serialize every chunk write with cancellation, including seq 0 arriving
+    # after a cancel and a final write that hasn't created its Recording yet.
+    with immediate_session_scope() as s:
         rec = _recording_by_uid(s, owner_id, recording_uid)
+        if rec is not None and rec.upload_cancelled:
+            raise HTTPException(status_code=410, detail="recording upload was cancelled")
+        # seq 0 always means "start this recording from the beginning". Dropping
+        # whatever was buffered before is what makes a restart safe: a previous
+        # attempt at a different chunk size leaves a longer tail of parts behind,
+        # and assemble() would concatenate those onto the end of the new upload.
+        if seq == 0:
+            storage.reset_chunks(owner_id, recording_uid)
+        storage.save_chunk(owner_id, recording_uid, seq, data)
+
+        if not final:
+            return {"received": True, "recording_uid": recording_uid, "seq": seq, "final": False}
+
+        audio = storage.assemble(owner_id, recording_uid, ext=audio_ext)
+        # The phone uploads headerless PCM (MA-ADR-04). Nothing downstream can read
+        # that: the transcription engines decode through ffmpeg or hand the file to
+        # a hosted API, and /api/audio serves it as audio/wav. The header goes on
+        # here, at the first moment the total length is known.
+        audio = stt.wrap_pcm_as_wav(audio)
+        if mock_transcript:  # lets the simulator inject known text for mock STT
+            audio.with_suffix(audio.suffix + ".mock.txt").write_text(mock_transcript, encoding="utf-8")
+
+        try:
+            # sqlmodel>=0.0.50 rejects a naive started_at against the aware
+            # values now() writes. A device clock with no offset is UTC.
+            started = _aware(datetime.fromisoformat(started_at)) if started_at else now()
+        except ValueError:
+            started = now()
+
         if rec is None:
             rec = Recording(uid=recording_uid, user_id=owner_id)
         rec.device_id = device_id
@@ -169,7 +186,9 @@ async def ingest(
         s.flush()
         recording_id = rec.id
 
-        dev = s.get(Device, device.id)
+        dev = s.exec(select(Device).where(
+            Device.user_id == owner_id, Device.id == device.id
+        )).first()
         if dev is not None and dev.device_id != device_id:
             dev.device_id = device_id
             s.add(dev)
@@ -200,6 +219,12 @@ def _aware(dt: datetime | None) -> datetime | None:
 def _iso(dt: datetime | None) -> str | None:
     dt = _aware(dt)
     return dt.isoformat() if dt else None
+
+
+def _recorded_at(note: Note, recording: Recording | None) -> datetime:
+    """When the note was recorded, or when it was stored if no recording exists."""
+    stamp = _aware(recording.started_at) if recording else _aware(note.created_at)
+    return stamp or datetime.min.replace(tzinfo=timezone.utc)
 
 
 @app.get("/device/state")
@@ -327,7 +352,7 @@ def device_upload_progress(uid: str, device: Device = Depends(auth.current_devic
 def device_upload_discard(uid: str, device: Device = Depends(auth.current_device)) -> dict:
     """Drop chunks buffered under `uid`, for an upload that will never finish.
 
-    Written for the app's connection check, which proves `/ingest`
+    Written for the app's connection check (MA-27), which proves `/ingest`
     works end to end by sending one real chunk to a throwaway uid. Without a
     way to take that chunk back, running the check would leave a few seconds of
     audio in `incoming/` on every run, for ever.
@@ -340,10 +365,11 @@ def device_upload_discard(uid: str, device: Device = Depends(auth.current_device
     `incoming/u<user_id>/`, so one account can never reach another's.
     """
     owner_id = device.user_id
-    with session_scope() as s:
+    with immediate_session_scope() as s:
         if _recording_by_uid(s, owner_id, uid) is not None:
             raise HTTPException(status_code=409, detail="that recording is already stored")
-    return {"uid": uid, "discarded": storage.discard_chunks(owner_id, uid)}
+        return {"uid": uid, "discarded": storage.discard_chunks(owner_id, uid)}
+
 
 @app.get("/device/notes/{uid}")
 def device_note(uid: str, device: Device = Depends(auth.current_device)) -> dict:
@@ -739,9 +765,13 @@ def api_notes(
         recs = {
             r.id: r for r in s.exec(select(Recording).where(Recording.user_id == user.id)).all()
         }
-        notes = s.exec(
-            select(Note).where(Note.user_id == user.id).order_by(Note.created_at.desc())
-        ).all()
+        notes = list(s.exec(select(Note).where(Note.user_id == user.id)).all())
+        # Recording time, not upload time, so an offline note lands on the day
+        # it was spoken. unread_first below is a stable partition of this order.
+        notes.sort(
+            key=lambda n: _recorded_at(n, recs.get(n.recording_id)),
+            reverse=True,
+        )
         # One query for every to-do this user has, reused below for both the
         # open count and the search text — a per-note query in the loop would
         # be one extra SELECT per note (N+1) on every search request.
@@ -777,7 +807,7 @@ def api_notes(
                 todo_text = todo_text_by_note.get(n.id, "")
                 hay = (
                     f"{n.title} {n.category} {n.tags} {n.cleaned_text} "
-                    f"{n.raw_transcript} {todo_text}"
+                    f"{n.summary} {n.raw_transcript} {todo_text}"
                 ).lower()
                 if q.lower() not in hay:
                     continue
@@ -796,8 +826,7 @@ def api_notes(
             })
 
         if sort == "unread_first":
-            # Stable sort: unread first, newest-first order preserved within
-            # each group since `out` was already built from newest-first notes.
+            # Stable partition: unread first, recording-time order kept in each group.
             out.sort(key=lambda c: not c["unread"])
         return out
 
@@ -870,8 +899,20 @@ def _display_body(n: Note) -> str:
             or _BLOCKED_BODY.get(n.enrich_status or "ok", ""))
 
 
+def _can_restore_summary(n: Note) -> bool:
+    if not n.original_summary_saved:
+        return False
+    return bool(
+        n.summary != (n.original_summary or "")
+        or n.cleaned_text != (n.original_cleaned_text or "")
+        or n.topics_json != (n.original_topics_json or "")
+        or n.open_json != (n.original_open_json or "")
+        or (n.enrich_status or "ok") != (n.original_enrich_status or "ok")
+    )
+
+
 def _note_detail(s, user_id: int, n: Note) -> dict:
-    r = s.get(Recording, n.recording_id)
+    r = _own_recording(s, user_id, n.recording_id)
     todos = s.exec(select(Todo).where(Todo.user_id == user_id, Todo.note_id == n.id)).all()
     return {
         "id": n.id, "uid": n.uid, "title": n.title, "category": n.category,
@@ -889,6 +930,12 @@ def _note_detail(s, user_id: int, n: Note) -> dict:
         # So the dashboard can warn that re-running the AI throws hand edits away.
         "edited": n.edited_at is not None,
         "edited_at": _iso(n.edited_at),
+        "note_rev": r.note_rev if r else 0,
+        "can_restore_original_transcript": (
+            n.original_raw_transcript is not None
+            and n.raw_transcript != n.original_raw_transcript
+        ),
+        "can_restore_original_summary": _can_restore_summary(n),
         "unread": n.read_at is None,
         "todos": [{
             "id": t.id, "text": t.text, "owner": t.owner, "status": t.status,
@@ -942,10 +989,66 @@ def api_tags(user: User = Depends(auth.current_user)) -> list[dict]:
 def _own_note(s, user_id: int, note_id: int) -> Note:
     """Fetch a note by id *and* owner. Someone else's note is a 404, not a
     403 — there is no reason to confirm to a stranger that it exists."""
-    n = s.get(Note, note_id)
-    if n is None or n.user_id != user_id:
+    n = s.exec(
+        select(Note).where(Note.id == note_id, Note.user_id == user_id)
+    ).first()
+    if n is None:
         raise HTTPException(status_code=404, detail="not found")
     return n
+
+
+def _own_recording(s, user_id: int, recording_id: int) -> Recording | None:
+    """The recording behind a note, only if this account owns it.
+
+    A bare ``s.get`` would hand back another account's row when the ids
+    happen to match. No owned row means the note is treated as a quick note
+    with ``note_rev`` 0 — the caller does not learn that a foreign recording
+    exists.
+    """
+    return s.exec(
+        select(Recording).where(
+            Recording.id == recording_id, Recording.user_id == user_id,
+        )
+    ).first()
+
+
+def _parse_expected_rev(payload: dict) -> int | None:
+    """Omitted or null keeps last-write-wins. Anything else must be a
+    non-negative int. ``bool`` is an ``int`` in Python, so it is rejected."""
+    if "expected_rev" not in payload or payload["expected_rev"] is None:
+        return None
+    value = payload["expected_rev"]
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise HTTPException(
+            status_code=400, detail="expected_rev must be a non-negative integer",
+        )
+    return value
+
+
+def _conflict(s, user_id: int, n: Note) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": "This note was updated on another device.",
+            "current": _note_detail(s, user_id, n),
+        },
+    )
+
+
+def _capture_transcript_original(n: Note) -> None:
+    if n.original_raw_transcript is None:
+        n.original_raw_transcript = n.raw_transcript
+
+
+def _capture_summary_original(n: Note) -> None:
+    if n.original_summary_saved:
+        return
+    n.original_summary = n.summary
+    n.original_cleaned_text = n.cleaned_text
+    n.original_topics_json = n.topics_json
+    n.original_open_json = n.open_json
+    n.original_enrich_status = n.enrich_status
+    n.original_summary_saved = True
 
 
 # What a person is allowed to rewrite by hand, and how much of it we keep.
@@ -977,8 +1080,12 @@ def api_note_update(
     Only the fields present in the body change, so the dashboard can send one
     of them or all of them. Returns the note in the same shape as GET, which is
     what the drawer re-renders itself from.
+
+    ``expected_rev`` omitted or null is last-write-wins. A stale rev is a 409
+    and writes nothing. A no-op (the same text sent back) does not bump
+    ``note_rev``, stamp ``edited_at``, or capture originals.
     """
-    with session_scope() as s:
+    with immediate_session_scope() as s:
         n = _own_note(s, user.id, note_id)
         # Two different questions, and conflating them costs real work. `present`
         # is "did the caller send anything editable" — an empty body is a bad
@@ -988,7 +1095,8 @@ def api_note_update(
         # and pressing Save re-marked it hand-edited and made every paired
         # device re-download a byte-identical note (and stay awake an extra idle
         # period to do it).
-        present = changed = False
+        present = False
+        updates: dict[str, str] = {}
 
         for field, cap in _EDITABLE_TEXT.items():
             if field not in payload:
@@ -997,11 +1105,9 @@ def api_note_update(
             if not isinstance(value, str):
                 raise HTTPException(status_code=400, detail=f"{field} must be text")
             present = True
-            value = value.strip()[:cap]
-            if getattr(n, field) != value:
-                setattr(n, field, value)
-                changed = True
+            updates[field] = value.strip()[:cap]
 
+        tags_value = None
         if "tags" in payload:
             tags = payload["tags"]
             if isinstance(tags, str):        # "a, b, c" is as valid as ["a","b","c"]
@@ -1018,13 +1124,34 @@ def api_note_update(
                 raise HTTPException(
                     status_code=422, detail=f"a note can carry at most {_MAX_TAGS} tags"
                 )
-            value = ",".join(cleaned)
-            if n.tags != value:
-                n.tags = value
-                changed = True
+            tags_value = ",".join(cleaned)
 
         if not present:
             raise HTTPException(status_code=400, detail="nothing to change")
+
+        expected = _parse_expected_rev(payload)
+        rec = _own_recording(s, user.id, n.recording_id)
+        current_rev = rec.note_rev if rec else 0
+        if expected is not None and expected != current_rev:
+            return _conflict(s, user.id, n)
+
+        changed = False
+        if "raw_transcript" in updates and n.raw_transcript != updates["raw_transcript"]:
+            _capture_transcript_original(n)
+        summary_changing = (
+            ("summary" in updates and n.summary != updates["summary"])
+            or ("cleaned_text" in updates and n.cleaned_text != updates["cleaned_text"])
+        )
+        if summary_changing:
+            _capture_summary_original(n)
+
+        for field, value in updates.items():
+            if getattr(n, field) != value:
+                setattr(n, field, value)
+                changed = True
+        if tags_value is not None and n.tags != tags_value:
+            n.tags = tags_value
+            changed = True
 
         if changed:
             n.updated_at = n.edited_at = now()
@@ -1034,13 +1161,22 @@ def api_note_update(
             # edit made in the dashboard never reaches a device that already
             # synced the note — it would go on showing the AI's version for the
             # life of the card.
-            rec = s.get(Recording, n.recording_id)
-            if rec is not None and rec.user_id == user.id:
+            if rec is not None:
                 rec.note_rev += 1
                 s.add(rec)
 
         s.flush()
         return _note_detail(s, user.id, n)
+
+
+def _delete_note_and_todos(s, user_id: int, note: Note) -> None:
+    doomed = s.exec(
+        select(Todo).where(Todo.user_id == user_id, Todo.note_id == note.id)
+    ).all()
+    delete_todo_links(s, user_id, [t.id for t in doomed if t.id is not None])
+    for todo in doomed:
+        s.delete(todo)
+    s.delete(note)
 
 
 @app.delete("/api/notes/{note_id}")
@@ -1055,12 +1191,11 @@ def api_note_delete(note_id: int, user: User = Depends(auth.current_user)) -> di
     with session_scope() as s:
         n = _own_note(s, user.id, note_id)
         uid = n.uid
-        for t in s.exec(select(Todo).where(Todo.user_id == user.id, Todo.note_id == n.id)).all():
-            s.delete(t)
+        _delete_note_and_todos(s, user.id, n)
 
         audio_path = None
-        rec = s.get(Recording, n.recording_id)
-        if rec is not None and rec.user_id == user.id:
+        rec = _own_recording(s, user.id, n.recording_id)
+        if rec is not None:
             audio_path = rec.audio_path
             rec.deleted_at = now()
             rec.note_rev += 1        # the cached copy is now a tombstone
@@ -1070,7 +1205,6 @@ def api_note_delete(note_id: int, user: User = Depends(auth.current_user)) -> di
             # DATA_DIR) then blanking it would strand the file with nothing
             # left pointing at it.
             s.add(rec)
-        s.delete(n)
 
     # Only after the transaction commits, for the same reason as deleting an
     # account: a rollback here must not leave a surviving row pointing at audio
@@ -1085,11 +1219,78 @@ def api_note_delete(note_id: int, user: User = Depends(auth.current_user)) -> di
 def api_reprocess(
     note_id: int, background: BackgroundTasks, user: User = Depends(auth.current_user)
 ) -> dict:
+    """Re-run AI. A non-empty transcript is enriched as it stands now, so a
+    name the user corrected is not overwritten by Whisper. Empty transcript
+    with audio on disk falls back to the full transcribe path."""
     with session_scope() as s:
         n = _own_note(s, user.id, note_id)
         recording_id, uid = n.recording_id, n.uid
-    background.add_task(process_recording, recording_id)
-    return {"ok": True, "uid": uid}
+        transcript = n.raw_transcript or ""
+        rec = _own_recording(s, user.id, n.recording_id)
+        has_audio = bool(rec and rec.audio_path and Path(rec.audio_path).exists())
+    if transcript.strip():
+        background.add_task(reprocess_note_from_transcript, user.id, note_id)
+        return {"ok": True, "uid": uid}
+    if has_audio:
+        background.add_task(process_recording, recording_id)
+        return {"ok": True, "uid": uid}
+    raise HTTPException(status_code=400, detail="No transcript or audio to re-run.")
+
+
+@app.post("/api/notes/{note_id}/restore-original")
+def api_note_restore_original(
+    note_id: int, payload: dict = Body(...), user: User = Depends(auth.current_user)
+) -> dict:
+    """Put back the original transcript or the original AI summary.
+
+    Only the requested side changes. To-dos are left alone. A stale
+    ``expected_rev`` is a 409 and writes nothing.
+    """
+    target = payload.get("target")
+    if target not in ("transcript", "summary"):
+        raise HTTPException(
+            status_code=400, detail="target must be transcript or summary",
+        )
+    with immediate_session_scope() as s:
+        n = _own_note(s, user.id, note_id)
+        expected = _parse_expected_rev(payload)
+        rec = _own_recording(s, user.id, n.recording_id)
+        current_rev = rec.note_rev if rec else 0
+        if expected is not None and expected != current_rev:
+            return _conflict(s, user.id, n)
+        changed = False
+        if target == "transcript":
+            if n.original_raw_transcript is None:
+                raise HTTPException(
+                    status_code=400, detail="No original transcript to restore.",
+                )
+            if n.raw_transcript != n.original_raw_transcript:
+                n.raw_transcript = n.original_raw_transcript
+                changed = True
+        else:
+            if not n.original_summary_saved:
+                raise HTTPException(
+                    status_code=400, detail="No original summary to restore.",
+                )
+            restored = {
+                "summary": n.original_summary or "",
+                "cleaned_text": n.original_cleaned_text or "",
+                "topics_json": n.original_topics_json or "",
+                "open_json": n.original_open_json or "",
+                "enrich_status": n.original_enrich_status or "ok",
+            }
+            for field, value in restored.items():
+                if getattr(n, field) != value:
+                    setattr(n, field, value)
+                    changed = True
+        if changed:
+            n.updated_at = n.edited_at = now()
+            s.add(n)
+            if rec is not None:
+                rec.note_rev += 1
+                s.add(rec)
+        s.flush()
+        return _note_detail(s, user.id, n)
 
 
 @app.post("/api/notes")
@@ -1173,6 +1374,49 @@ def api_recordings(user: User = Depends(auth.current_user)) -> list[dict]:
         return out
 
 
+@app.delete("/api/recordings/{uid}/upload")
+def api_cancel_upload(uid: str, account_id: int, user: User = Depends(auth.current_user)) -> dict:
+    """Cancel a phone recording, even if its final chunk or note arrived first."""
+    if account_id != user.id:
+        raise HTTPException(status_code=409, detail="different signed-in account")
+    if not re.fullmatch(r"ph-[a-z0-9]{1,61}", uid):
+        raise HTTPException(status_code=400, detail="invalid phone recording UID")
+
+    with immediate_session_scope() as s:
+        rec = _recording_by_uid(s, user.id, uid)
+        if rec is None:
+            rec = Recording(uid=uid, user_id=user.id)
+        elif not rec.upload_cancelled:
+            notes = s.exec(
+                select(Note).where(Note.user_id == user.id, Note.recording_id == rec.id)
+            ).all()
+            for note in notes:
+                _delete_note_and_todos(s, user.id, note)
+        if not rec.upload_cancelled:
+            rec.deleted_at = now()
+            rec.note_rev += 1
+            rec.upload_cancelled = True
+            s.add(rec)
+        audio_path = rec.audio_path
+
+    # Commit the tombstone first so a cleanup failure cannot reopen the UID.
+    # A previous final request may have stopped between writing PCM/WAV and
+    # committing its Recording, so cover both phone formats even without a row.
+    draft.discard(user.id, uid)
+    paths = {storage.user_audio_dir(user.id) / f"{uid}.{ext}" for ext in ("pcm", "wav")}
+    if audio_path:
+        paths.add(Path(audio_path))
+    paths.update(path.with_suffix(path.suffix + ".mock.txt") for path in tuple(paths))
+    try:
+        storage.discard_chunks(user.id, uid, strict=True)
+        removed = [storage.delete_audio(user.id, path) for path in paths]
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="recording cleanup will need a retry") from exc
+    if not all(removed):
+        raise HTTPException(status_code=503, detail="recording cleanup will need a retry")
+    return {"uid": uid, "cancelled": True}
+
+
 def _live_recording(
     s, user_id: int, uid: str, *, require_known: bool = True
 ) -> tuple[Recording | None, Note | None]:
@@ -1205,7 +1449,7 @@ def _live_recording(
     if rec.deleted_at is not None:
         if require_known:
             raise HTTPException(status_code=404, detail="no such recording")
-        return None, None
+        return rec, None
     note = s.exec(
         select(Note).where(Note.user_id == user_id, Note.recording_id == rec.id)
     ).first()
@@ -1218,12 +1462,12 @@ def api_recording_draft(
     background: BackgroundTasks,
     user: User = Depends(auth.current_user),
 ) -> dict:
-    """Draft transcript of what has been uploaded so far.
+    """Draft transcript of what has been uploaded so far (MA-09).
 
     The recording screen calls this every 3 seconds so a speaker can see their
     own words while still talking. It is a *draft*: a fast model over the chunk
-    prefix, thrown away and replaced word for word once the final pass runs.
-    `final` says which of the two the caller is holding, and the
+    prefix, thrown away and replaced word for word once the final pass runs
+    (MA-ADR-05). `final` says which of the two the caller is holding, and the
     UI is required to render them differently — a draft mistaken for a final is
     the failure this endpoint has to avoid.
 
@@ -1248,6 +1492,10 @@ def api_recording_draft(
                 "model": settings.whisper_model, "final": True,
             }
 
+        if rec is not None and rec.deleted_at is not None:
+            return {"uid": uid, "text": "", "through_s": 0,
+                    "model": settings.whisper_draft_model, "final": False}
+
     if draft.is_due(user.id, uid):
         # After the response, so a poll never waits on the model.
         background.add_task(draft.refresh, user.id, uid)
@@ -1270,7 +1518,7 @@ _ENRICH_STAGE = {
 
 # Recording.status -> the transcript stage. No percent: faster-whisper reports
 # no progress while it runs, and an invented percentage that sticks at 99% is
-# worse than none at all.
+# worse than none at all (MA-10).
 _TRANSCRIPT_STAGE = {
     SyncStatus.received: "final",
     SyncStatus.processing: "final",
@@ -1281,7 +1529,7 @@ _TRANSCRIPT_STAGE = {
 
 @app.get("/api/recordings/{uid}/progress")
 def api_recording_progress(uid: str, user: User = Depends(auth.current_user)) -> dict:
-    """Four-stage progress for one recording.
+    """Four-stage progress for one recording (MA-10).
 
     Drives the app's "writing it up" screen. Reads counters and row state only
     — it never starts transcription, never touches a model, and is safe to
@@ -1344,10 +1592,112 @@ def api_reprocess_pending(
     return {"ok": True, "queued": len(ids)}
 
 
+def _category_http(err: Exception) -> None:
+    if isinstance(err, CategoryNotFound):
+        raise HTTPException(status_code=404, detail="not found") from err
+    if isinstance(err, CategoryError):
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    raise err
+
+
+def _parse_category_ids(value: object) -> list[int]:
+    """[] and null both mean no categories. Duplicates collapse, order stays."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise HTTPException(status_code=400, detail="category_ids must be a list of ids or null")
+    out: list[int] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, int):
+            raise HTTPException(status_code=400, detail="category_ids must be a list of ids or null")
+        if item not in out:
+            out.append(item)
+    if len(out) > CATEGORY_CAP:
+        raise HTTPException(
+            status_code=400,
+            detail=f"A to-do can have at most {CATEGORY_CAP} categories",
+        )
+    return out
+
+
+def _todo_dict(t: Todo, note: Note | None, rec: Recording | None, categories: list[dict]) -> dict:
+    return {
+        "id": t.id, "text": t.text, "owner": t.owner, "status": t.status,
+        "due_date": t.due_date, "due_from_transcript": t.due_from_transcript,
+        "note_id": t.note_id,
+        "note_title": note.title if note else ("General Tasks" if t.note_id is None else ""),
+        "note_mode": rec.mode.value if rec else "quicknote",
+        "categories": categories,
+        # source_quote is omitted: enrichment does not store one, and
+        # the PRD is explicit that this endpoint must not fabricate it.
+    }
+
+
+def _load_todo_view(s, user_id: int, t: Todo) -> dict:
+    note = s.get(Note, t.note_id) if t.note_id is not None else None
+    if note is not None and note.user_id != user_id:
+        note = None
+    rec = s.get(Recording, note.recording_id) if note is not None else None
+    if rec is not None and rec.user_id != user_id:
+        rec = None
+    cats = categories_by_todo(s, user_id, [t.id]).get(t.id, [])
+    return _todo_dict(t, note, rec, cats)
+
+
+@app.get("/api/todo-categories")
+def api_todo_categories(user: User = Depends(auth.current_user)) -> list[dict]:
+    return list_categories(user.id)
+
+
+@app.post("/api/todo-categories")
+def api_todo_category_create(
+    payload: dict = Body(...), user: User = Depends(auth.current_user)
+) -> dict:
+    try:
+        return create_category(
+            user.id, payload.get("name"), payload.get("color_key", "slate"),
+        )
+    except (CategoryError, CategoryNotFound) as err:
+        _category_http(err)
+
+
+@app.patch("/api/todo-categories/{category_id}")
+def api_todo_category_update(
+    category_id: int, payload: dict = Body(...), user: User = Depends(auth.current_user)
+) -> dict:
+    if "name" not in payload and "color_key" not in payload:
+        raise HTTPException(status_code=400, detail="nothing to change")
+    try:
+        return update_category(
+            user.id,
+            category_id,
+            name=payload.get("name") if "name" in payload else None,
+            color_key=payload.get("color_key") if "color_key" in payload else None,
+        )
+    except (CategoryError, CategoryNotFound) as err:
+        _category_http(err)
+
+
+@app.delete("/api/todo-categories/{category_id}")
+def api_todo_category_delete(
+    category_id: int, user: User = Depends(auth.current_user)
+) -> dict:
+    try:
+        delete_category(user.id, category_id)
+    except (CategoryError, CategoryNotFound) as err:
+        _category_http(err)
+    return {"ok": True, "id": category_id}
+
+
 @app.get("/api/todos")
 def api_todos(
-    status: str = "open", group: str = "source", user: User = Depends(auth.current_user)
+    status: str = "open",
+    group: str = "source",
+    category_id: str | None = None,
+    user: User = Depends(auth.current_user),
 ) -> list[dict]:
+    from .models import TodoCategoryLink
+
     with session_scope() as s:
         notes = {n.id: n for n in s.exec(select(Note).where(Note.user_id == user.id)).all()}
         recs = {
@@ -1356,21 +1706,41 @@ def api_todos(
         q = select(Todo).where(Todo.user_id == user.id)
         if status in ("open", "done"):
             q = q.where(Todo.status == status)
+        if category_id is not None:
+            if category_id == "unassigned":
+                from .models import TodoCategory
+                linked = (
+                    select(TodoCategoryLink.todo_id)
+                    .join(
+                        TodoCategory,
+                        (TodoCategory.id == TodoCategoryLink.category_id)
+                        & (TodoCategory.user_id == user.id),
+                    )
+                    .where(TodoCategoryLink.user_id == user.id)
+                )
+                q = q.where(Todo.id.not_in(linked))
+            else:
+                try:
+                    cid = int(category_id)
+                except ValueError:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="category_id must be an integer or 'unassigned'",
+                    )
+                q = q.where(Todo.id.in_(
+                    select(TodoCategoryLink.todo_id).where(
+                        TodoCategoryLink.user_id == user.id,
+                        TodoCategoryLink.category_id == cid,
+                    )
+                ))
         todos = s.exec(q.order_by(Todo.created_at.desc())).all()
+        cat_map = categories_by_todo(s, user.id, [t.id for t in todos if t.id is not None])
 
         out = []
         for t in todos:
             note = notes.get(t.note_id) if t.note_id is not None else None
             rec = recs.get(note.recording_id) if note else None
-            out.append({
-                "id": t.id, "text": t.text, "owner": t.owner, "status": t.status,
-                "due_date": t.due_date, "due_from_transcript": t.due_from_transcript,
-                "note_id": t.note_id,
-                "note_title": note.title if note else ("General Tasks" if t.note_id is None else ""),
-                "note_mode": rec.mode.value if rec else "quicknote",
-                # source_quote is omitted: enrichment does not store one, and
-                # the PRD is explicit that this endpoint must not fabricate it.
-            })
+            out.append(_todo_dict(t, note, rec, cat_map.get(t.id, [])))
 
         if group == "due":
             # Ascending by due date, undated items last (PRD §6.3).
@@ -1382,7 +1752,11 @@ def api_todos(
 def api_todo_create(
     payload: dict = Body(...), user: User = Depends(auth.current_user)
 ) -> dict:
-    """Create a new to-do item. Can be attached to a note or standalone (general task)."""
+    """Create a new to-do item. Can be attached to a note or standalone (general task).
+
+    `category_ids` omitted runs auto-tagging. `[]` or null stores the to-do
+    with no category and does not call the model.
+    """
     text = payload.get("text")
     if not isinstance(text, str) or not text.strip():
         raise HTTPException(status_code=400, detail="text must not be blank")
@@ -1392,6 +1766,8 @@ def api_todo_create(
         if not isinstance(due_date, str) or not _DATE_RE.match(due_date):
             raise HTTPException(status_code=400, detail="due_date must be YYYY-MM-DD or null")
 
+    explicit = "category_ids" in payload
+    category_ids = _parse_category_ids(payload.get("category_ids")) if explicit else None
     note_id = payload.get("note_id")
     with session_scope() as s:
         if note_id is not None:
@@ -1408,15 +1784,91 @@ def api_todo_create(
         )
         s.add(t)
         s.flush()
-        return {
-            "ok": True,
-            "id": t.id,
-            "text": t.text,
-            "owner": t.owner,
-            "status": t.status,
-            "due_date": t.due_date,
-            "note_id": t.note_id,
-        }
+        if category_ids:
+            try:
+                replace_todo_links(s, user.id, t.id, category_ids)
+            except (CategoryError, CategoryNotFound) as err:
+                _category_http(err)
+        if explicit:
+            s.flush()
+            body = _load_todo_view(s, user.id, t)
+            body["ok"] = True
+            return body
+        todo_id = t.id
+        label = t.text
+
+    # Omitted category_ids: classify outside the write lock. Mock and errors
+    # leave the to-do untagged rather than failing the create.
+    categories = list_categories(user.id)
+    chosen = enrich.classify_todo_categories(label, None, categories, timeout_s=5.0)
+    if chosen:
+        apply_links_if_untagged(user.id, [(todo_id, chosen)])
+    with session_scope() as s:
+        t = s.get(Todo, todo_id)
+        body = _load_todo_view(s, user.id, t)
+        body["ok"] = True
+        return body
+
+
+_BACKFILL_CAP = 50
+_backfill_lock = threading.Lock()
+_backfill_in_flight: set[int] = set()
+
+
+@app.post("/api/todos/backfill-categories")
+def api_todo_backfill(user: User = Depends(auth.current_user)) -> dict:
+    """Classify to-dos that still have no category. Already-tagged rows stay.
+
+    Idempotent: a second call does not retag anything the first call tagged,
+    and a manual category_ids write is never overwritten. Bounded to the newest
+    50 untagged to-dos (open first) per run and rejects concurrent runs per user.
+    """
+    from .models import TodoCategory, TodoCategoryLink
+
+    with _backfill_lock:
+        if user.id in _backfill_in_flight:
+            raise HTTPException(
+                status_code=409,
+                detail="Category backfill is already running for this account",
+            )
+        _backfill_in_flight.add(user.id)
+
+    try:
+        categories = list_categories(user.id)
+        with session_scope() as s:
+            todos = s.exec(
+                select(Todo)
+                .where(Todo.user_id == user.id)
+                .order_by(Todo.id.desc())
+            ).all()
+            linked = {
+                link.todo_id
+                for link in s.exec(
+                    select(TodoCategoryLink)
+                    .join(
+                        TodoCategory,
+                        (TodoCategory.id == TodoCategoryLink.category_id)
+                        & (TodoCategory.user_id == user.id),
+                    )
+                    .where(TodoCategoryLink.user_id == user.id)
+                ).all()
+            }
+            all_untagged = [t for t in todos if t.id not in linked]
+            # Prioritize open to-dos first, newest first within each status.
+            all_untagged.sort(key=lambda t: (t.status != "open", -(t.id or 0)))
+            batch = [(t.id, t.text) for t in all_untagged[:_BACKFILL_CAP]]
+        if not batch or not categories:
+            return {"ok": True, "tagged": 0, "untagged": len(all_untagged)}
+        assignments = enrich.classify_todos_batch(
+            [text for _, text in batch], None, categories, timeout_s=10.0,
+        )
+        tagged = apply_links_if_untagged(
+            user.id, list(zip((todo_id for todo_id, _ in batch), assignments)),
+        )
+        return {"ok": True, "tagged": tagged, "untagged": len(all_untagged)}
+    finally:
+        with _backfill_lock:
+            _backfill_in_flight.discard(user.id)
 
 
 @app.patch("/api/todos/{todo_id}")
@@ -1429,6 +1881,13 @@ def api_todo_update(
             raise HTTPException(status_code=404, detail="not found")
 
         present = False
+        category_ids = None
+        if "category_ids" in payload:
+            # Validate before any other field changes, so a bad id does not
+            # half-apply a tick or a rename.
+            category_ids = _parse_category_ids(payload.get("category_ids"))
+            present = True
+
         if "done" in payload:
             present = True
             t.status = "done" if payload["done"] else "open"
@@ -1464,13 +1923,18 @@ def api_todo_update(
         if not present:
             raise HTTPException(status_code=400, detail="nothing to change")
 
+        if category_ids is not None:
+            try:
+                replace_todo_links(s, user.id, t.id, category_ids)
+            except (CategoryError, CategoryNotFound) as err:
+                _category_http(err)
+
         t.updated_at = now()
         s.add(t)
         s.flush()
-        return {
-            "ok": True, "id": todo_id, "text": t.text, "status": t.status,
-            "due_date": t.due_date, "due_from_transcript": t.due_from_transcript,
-        }
+        body = _load_todo_view(s, user.id, t)
+        body["ok"] = True
+        return body
 
 
 @app.delete("/api/todos/{todo_id}")
@@ -1480,6 +1944,7 @@ def api_todo_delete(todo_id: int, user: User = Depends(auth.current_user)) -> di
         t = s.get(Todo, todo_id)
         if t is None or t.user_id != user.id:
             raise HTTPException(status_code=404, detail="not found")
+        delete_todo_links(s, user.id, [todo_id])
         s.delete(t)
     return {"ok": True, "id": todo_id}
 

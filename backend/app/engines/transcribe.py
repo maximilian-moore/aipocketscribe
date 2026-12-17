@@ -271,7 +271,7 @@ def _transcribe_mock(audio_path: Path, mock_text: str | None) -> tuple[str, str]
 
 
 # =============================================================================
-# Live draft transcript
+# Live draft transcript (MA-09 / MA-ADR-05)
 # =============================================================================
 # A second, fast tier that runs while the recording is still in progress, so
 # the phone can show a speaker their own words. Disposable by construction: the
@@ -281,7 +281,7 @@ def _transcribe_mock(audio_path: Path, mock_text: str | None) -> tuple[str, str]
 # This works at all only because of the upload format. Raw PCM concatenates by
 # byte-append, so any byte range of the buffered chunks is itself valid audio —
 # put a WAV header in front of it and it plays. A codec with container framing
-# would not give that for free.
+# would not give that for free (MA-ADR-04).
 #
 # **The draft decodes only the new audio, never the whole recording again.**
 # That is the difference between a feature that works for 38 minutes and one
@@ -295,7 +295,7 @@ def _transcribe_mock(audio_path: Path, mock_text: str | None) -> tuple[str, str]
 # large-v3 pass needs. Decoding just the tail keeps the cost per run bounded by
 # the interval instead, no matter how long the recording runs.
 
-# What the phone streams. Not settings: it is the client contract,
+# What the phone streams (MA-ADR-04). Not settings: it is the client contract,
 # and a server that "configured" it differently would simply decode noise.
 DRAFT_PCM_RATE = 16000
 DRAFT_PCM_CHANNELS = 1
@@ -536,7 +536,7 @@ def wrap_pcm_as_wav(pcm_path: Path, *, rate: int = DRAFT_PCM_RATE,
                     sample_width: int = DRAFT_PCM_SAMPLE_WIDTH) -> Path:
     """Turn an assembled raw-PCM upload into a playable WAV, in place.
 
-    The phone streams headerless PCM because raw PCM concatenates
+    The phone streams headerless PCM (MA-ADR-04) because raw PCM concatenates
     by byte-append, which is what makes a half-uploaded recording transcribable
     and a dropped chunk harmless. The cost is that the *assembled* file is not
     a container, and everything downstream assumes one: `_transcribe_local`

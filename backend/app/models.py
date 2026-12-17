@@ -42,6 +42,10 @@ class User(SQLModel, table=True):
     token_version: int = 1
     created_at: datetime = Field(default_factory=now)
     last_login_at: Optional[datetime] = None
+    # False until Private/Work have been considered for this account. A user
+    # who deletes a default must not get it back on the next read, so the
+    # flag stays True once seeding has run even if every default is gone.
+    categories_initialized: bool = False
 
 
 class Device(SQLModel, table=True):
@@ -97,6 +101,8 @@ class Recording(SQLModel, table=True):
     # deleted note would come straight back. Everything user-facing filters it
     # out; only /device/uids still admits it exists.
     deleted_at: Optional[datetime] = None
+    # Explicit phone upload cancellation also blocks late/retried chunks.
+    upload_cancelled: bool = False
     # Bumped every time this recording's note content changes — transcribed,
     # re-run, edited by hand, deleted. The device caches notes on its card and
     # reads them with the radio off; this is the only way it can tell that a
@@ -136,6 +142,16 @@ class Note(SQLModel, table=True):
     # must say which of the two reasons applies — the dashboard renders a
     # different message for each.
     enrich_status: str = "ok"
+    # First machine transcript and first AI summary, captured once and never
+    # overwritten. NULL / False means the user has not edited that side yet,
+    # so the next real change becomes the baseline they can restore.
+    original_raw_transcript: Optional[str] = None
+    original_summary_saved: bool = False
+    original_summary: Optional[str] = None
+    original_cleaned_text: Optional[str] = None
+    original_topics_json: Optional[str] = None
+    original_open_json: Optional[str] = None
+    original_enrich_status: Optional[str] = None
 
 
 class Todo(SQLModel, table=True):
@@ -154,3 +170,31 @@ class Todo(SQLModel, table=True):
     # write to due_date (including clearing it) sets this back to False, so a
     # guess can never be mistaken for the user's own decision.
     due_from_transcript: bool = False
+
+
+class TodoCategory(SQLModel, table=True):
+    """One of at most three labels a user files to-dos under.
+
+    `user_id` is the tenancy boundary, same as Todo. The case-insensitive
+    unique name is a SQLite expression index created in the migration; the
+    three-row cap is enforced in a BEGIN IMMEDIATE transaction, which an
+    index cannot do.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str
+    color_key: str = "sage"
+    position: int = 0
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
+class TodoCategoryLink(SQLModel, table=True):
+    """A to-do's membership in a category. A to-do may have 0–3 of these.
+
+    `user_id` is repeated here so a link can never be read or written without
+    the owning account, even when the caller already knows the to-do id.
+    """
+    todo_id: int = Field(foreign_key="todo.id", primary_key=True)
+    category_id: int = Field(foreign_key="todocategory.id", primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)

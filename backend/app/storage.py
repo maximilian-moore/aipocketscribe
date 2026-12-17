@@ -108,14 +108,14 @@ def reset_chunks(user_id: int, uid: str) -> None:
     _unlink_parts(d)
 
 
-def discard_chunks(user_id: int, uid: str) -> bool:
+def discard_chunks(user_id: int, uid: str, *, strict: bool = False) -> bool:
     """Drop a buffered upload and the directory holding it.
 
     Distinct from reset_chunks(), which is the upload path's own "start this
     file from the beginning" and deliberately leaves the directory in place for
     the chunks about to arrive. Nothing more is coming here: this is the app's
-    connection check taking back the one chunk it sent to prove /ingest works,
-    and an empty directory left behind on every run is the small leak
+    connection check taking back the one chunk it sent to prove /ingest works
+    (MA-27), and an empty directory left behind on every run is the small leak
     that check would otherwise be.
 
     Returns whether there was anything to drop, so a caller can tell "cleaned
@@ -125,7 +125,7 @@ def discard_chunks(user_id: int, uid: str) -> bool:
     if not d.exists():
         return False
     had = any(d.glob("*.part"))
-    _unlink_parts(d)
+    _unlink_parts(d, strict=strict)
     try:
         d.rmdir()
     except OSError as e:
@@ -135,7 +135,7 @@ def discard_chunks(user_id: int, uid: str) -> bool:
     return had
 
 
-def _unlink_parts(d: Path) -> None:
+def _unlink_parts(d: Path, *, strict: bool = False) -> None:
     """Delete this recording's buffered parts, tolerating one being busy.
 
     `missing_ok=True` covers only FileNotFoundError. The live draft transcript
@@ -150,6 +150,8 @@ def _unlink_parts(d: Path) -> None:
         try:
             p.unlink(missing_ok=True)
         except OSError as e:
+            if strict:
+                raise
             log.warning("could not remove %s yet: %s", p, e)
 
 
@@ -167,9 +169,10 @@ def chunk_progress(user_id: int, uid: str) -> tuple[int, int]:
     seq, total = 0, 0
     while True:
         part = d / f"{seq:06d}.part"
-        if not part.exists():
+        try:
+            total += part.stat().st_size
+        except FileNotFoundError:
             return seq, total
-        total += part.stat().st_size
         seq += 1
 
 

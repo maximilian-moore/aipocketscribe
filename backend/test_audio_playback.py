@@ -1,4 +1,4 @@
-"""On-device playback of a recording's audio. Run: python test_audio_playback.py
+"""On-device playback of a recording's audio (MA-21). Run: python test_audio_playback.py
 
 The endpoints existed and were used only by the dashboard. The phone now plays
 audio too, so the questions that matter are whether the bytes come back intact
