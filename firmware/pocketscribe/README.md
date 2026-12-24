@@ -11,6 +11,7 @@ Firmware for the Waveshare **ESP32-S3-ePaper-1.54** board.
 - **Automatic sync** after 2 minutes on Home (`AUTO_SYNC_IDLE_MS`), so the usual case is that there is nothing left to wait for. Only runs when there is real work — something to upload, or a transcript not yet on the card — and the battery is above `AUTO_SYNC_MIN_BATT`. Everything else stays offline-first: the radio is never brought up on its own otherwise.
 - **Wi-Fi onboarding** with no hard-coded credentials via a captive-portal setup AP.
 - **Power**: LiPo gauge, low-battery auto-finalize, deep-sleep after 5 minutes idle. **One press of B wakes it**, of any length; that press is consumed, so waking never also starts a recording. A recording left paused finalizes itself after `REC_PAUSE_MAX_MS` (10 min) rather than holding the device awake.
+- With an active USB data host, PocketScribe stays awake and checks the Home battery gauge every 30 seconds. Disconnecting starts a fresh idle timeout. A power-only charger cannot be detected by the board, so the usual idle timeout applies.
 
 ## Button map
 | Screen | A short | A long | B short | B long |

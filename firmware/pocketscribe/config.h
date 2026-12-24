@@ -112,6 +112,7 @@
 #define VBAT_EMPTY_MV       3300
 #define VBAT_LOW_WARN_MV    3450    // warn + finalize current recording below this
 #define IDLE_SLEEP_MS       300000  // deep-sleep after this much inactivity (5 min)
+#define USB_BATTERY_REFRESH_MS 30000 // sample on Home while a USB host is connected
 
 // ---- Automatic sync ----
 // After this much inactivity on Home the device quietly syncs by itself, so the

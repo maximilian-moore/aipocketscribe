@@ -33,6 +33,7 @@
 #include <Arduino.h>
 #include <SD_MMC.h>
 #include <ArduinoJson.h>
+#include <driver/usb_serial_jtag.h>
 #include <esp_sleep.h>
 #include <time.h>
 #include <set>
@@ -92,6 +93,9 @@ String detailUid, detailBody, detailTitle;
 String recUid, recMode;
 uint32_t recStart = 0, recEpoch = 0, lastActivity = 0;
 bool haveState = false;
+static uint32_t lastBatteryCheck = 0;
+static int displayedBatteryPct = -1;
+static bool usbHostWasConnected = false;
 // One automatic sync per idle period; cleared by any button press (touch()).
 bool autoSyncDone = false;
 
@@ -115,7 +119,7 @@ static void refreshState() {
                    String((const char *)(state["last_sync_at"] | "")));
 }
 
-static void drawHome() {
+static void drawHome(int batteryPct) {
   ui::HomeInfo h;
   // What the backend holds. From the persisted cache rather than `state`: the
   // live document only exists while we are online.
@@ -129,7 +133,9 @@ static void drawHome() {
   h.onDevice = rec::count;
   h.storagePct = rec::usedPercent();
   h.recSecondsLeft = rec::recordSecondsLeft();
-  h.battPct = battPercent();
+  h.battPct = batteryPct;
+  displayedBatteryPct = batteryPct;
+  lastBatteryCheck = millis();
   h.wifi = (WiFi.status() == WL_CONNECTED);
   if (net::clockValid()) {
     time_t t = time(nullptr);
@@ -163,7 +169,7 @@ static int buildList(const char *field, String *out, int maxN) {
 static void drawCurrent() {
   static String items[16];
   switch (screen) {
-    case S_HOME: drawHome(); break;
+    case S_HOME: drawHome(battPercent()); break;
     case S_MENU: ui::menu(kMenuNames, M_COUNT, menuSel); break;
     case S_TODOS: ui::list("To-dos", items, buildList("open_todos", items, 12), -1, "A=menu  Bhold=home"); break;
     case S_NOTES: { int n = buildList("notes", items, 12); ui::list("Notes", items, n, constrain(sel, 0, max(0, n - 1)), "A=next B=open Bhold=home"); break; }
@@ -731,7 +737,7 @@ void setup() {
     drawCurrent();
   } else {
     screen = S_HOME;
-    drawHome();
+    drawHome(battPercent());
   }
 
   // The press that got us here — the wake press, or B held for the recovery
@@ -875,10 +881,29 @@ void loop() {
     }
   }
 
+  // The board has no VBUS sense GPIO. This detects USB host frames,
+  // including when no serial terminal is open.
+  const bool usbHostConnected = usb_serial_jtag_is_connected();
+  if (usbHostConnected != usbHostWasConnected) {
+    usbHostWasConnected = usbHostConnected;
+    Serial.printf("[power] USB host %s\n", usbHostConnected ? "connected" : "disconnected");
+    if (!usbHostConnected) lastActivity = millis();
+  }
+  if (usbHostConnected && screen == S_HOME && millis() - lastBatteryCheck >= USB_BATTERY_REFRESH_MS) {
+    lastBatteryCheck = millis();
+    const int batteryPct = battPercent();
+#if BTN_DEBUG
+    Serial.printf("[power] battery sample: %d%%\n", batteryPct);
+#endif
+    // An e-paper refresh takes time. Repaint only when the reading changes.
+    if (batteryPct != displayedBatteryPct) drawHome(batteryPct);
+  }
+
   // Idle -> deep sleep; Button B wakes. Before sleeping, check whether the
   // backend has finished transcribing any recordings — if WiFi is still connected
   // from a recent sync and new results are ready, download them and stay awake.
-  if (IDLE_SLEEP_MS && screen != S_RECORDING && millis() - lastActivity > IDLE_SLEEP_MS) {
+  if (!usbHostConnected && IDLE_SLEEP_MS && screen != S_RECORDING &&
+      millis() - lastActivity > IDLE_SLEEP_MS) {
     if (WiFi.status() == WL_CONNECTED) {
       if (net::fetchState(state)) {
         haveState = true;
